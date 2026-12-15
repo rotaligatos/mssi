@@ -2320,7 +2320,7 @@ function rowHtml(){
      'title="Grain direction for this piece. Click to run it the opposite way to the job setting.">'+
      '<span class="ax">'+GRAIN+'</span></button></td>'+
    '<td><div class="svc-wrap"><div class="svc-chips"></div>'+
-     '<div class="svc-input"><input list="svclist" placeholder="search or type" oninput="svcLive(this)" onkeydown="svcKey(event,this)">'+
+     '<div class="svc-input"><input list="svclist" title="Do not add cutting or edge banding here: both are already computed from the size, quantity, edge code and edge material. Add only extra work on this piece, such as boring, grooving or a special cut." placeholder="search or type" oninput="svcLive(this)" onkeydown="svcKey(event,this)">'+
      '<button class="svc-plus" onclick="svcAdd(this)" title="Add service">+</button></div></div></td>'+
    '<td class="cl-area">0.000</td>'+
    // Free text per panel. Everything else on the row is a number or a catalogue
@@ -2334,7 +2334,7 @@ function panelHead(){
    '<th class="c-thk">Thk</th><th class="c-qty">Qty</th><th class="c-dim">Width mm</th><th class="c-dim">Length mm</th>'+
    '<th class="c-ebt">Edge band</th><th class="c-emat">Edge material</th>'+
    '<th class="c-grain" title="Which way the grain runs on this piece">Grain</th>'+
-   '<th class="c-svc">Additional services</th>'+
+   '<th class="c-svc" title="Do not add cutting or edge banding here: both are already computed from the size, quantity, edge code and edge material. Add only extra work on this piece, such as boring, grooving or a special cut." style="cursor:help">Additional services &#9432;</th>'+
    '<th class="cl-area">Area m²</th>'+
    '<th class="c-rmk" title="Anything about this panel we would not know from the numbers">Remarks</th>'+
    '<th class="c-x"></th></tr></thead>';
