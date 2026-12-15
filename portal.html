@@ -1102,7 +1102,7 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
             <th style="width:2rem">#</th><th style="min-width:185px">Substrate board</th>
             <th style="min-width:185px">HPL finish</th><th style="width:60px">Faces</th>
             <th class="c-dim">Width mm</th><th class="c-dim">Length mm</th><th class="c-qty">Qty</th>
-            <th style="width:80px">Cut to size</th><th style="min-width:175px">Service (auto)</th>
+            <th style="width:80px">Cut to size</th><th style="width:78px" title="Tick what you will bring yourself. We do not charge for it; cutting and lamination are still done.">You supply</th><th style="min-width:175px">Service (auto)</th>
             <th class="cl-area">Lam. m&sup2;</th><th class="c-x"></th>
           </tr></thead><tbody id="tbhpl"></tbody></table>
           </div>
@@ -1115,7 +1115,7 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
                hand-laid on every substrate; what differs is the rate, because
                plywood is more work. Corrected 2026-07-31 — the same mistake the
                SKUs were renamed to stop making. -->
-          <div class="cl-legend"><b>Substrate</b> &mdash; the board we laminate onto (marine ply, MDF, PB, MDF-MR, PB-MR, HDF&hellip;), or a <b>1F melamine board</b> where the HPL goes on the bare face. <b>Faces</b> &mdash; 1F or 2F; the area counts both faces. Every board is laminated by hand; the rate follows the substrate &mdash; MDF and PB have their own, everything else takes the plywood rate. <b>Not on the list?</b> Type it &mdash; the field turns gold, which simply means we will price it with your quotation. <b>Cut to size</b> opens the cutting list below, with your laminated board in its Material list.</div>
+          <div class="cl-legend"><b>Substrate</b> &mdash; the board we laminate onto (marine ply, MDF, PB, MDF-MR, PB-MR, HDF&hellip;), or a <b>1F melamine board</b> where the HPL goes on the bare face. <b>Faces</b> &mdash; 1F or 2F; the area counts both faces. <b>Two colours?</b> On a 2F board, put the second colour in the &ldquo;other side&rdquo; box; leave it blank when both sides are the same. Every board is laminated by hand; the rate follows the substrate &mdash; MDF and PB have their own, everything else takes the plywood rate. <b>Not on the list?</b> Type it &mdash; the field turns gold, which simply means we will price it with your quotation. <b>Cut to size</b> opens the cutting list below, with your laminated board in its Material list.</div>
         </div>
 
         <div class="cl-card" id="panelCard">
@@ -2036,14 +2036,34 @@ function fillLists(){
 }
 /* laminated boards defined in the HPL section become pickable materials here */
 const HPL_BUILDS={};
+/* A 2F board may carry a different colour on each side (2026-12-15, same as ModCraft).
+   hplFin2 = the other side's HPL, '' when blank, the same colour, or the board is 1F.
+   ⚠ hplLabel must build the same text as ModCraft's _hplBuildLabel — that is how a panel
+   finds its build again when the order is opened there. */
+const hplShort=v=>String(v||'').split(' — ')[0].trim();
+function hplFin2(tr){
+  const a=hplShort(tr.querySelector('.hfin').value),b=tr.querySelector('.hfin2').value.trim();
+  return (tr.querySelector('.hfaces').value==='2F'&&a&&b&&hplShort(b).toLowerCase()!==a.toLowerCase())?b:'';
+}
+function hplLabel(tr){
+  const sub=tr.querySelector('.hsub').value.trim(),fin=tr.querySelector('.hfin').value.trim();
+  if(!sub||!fin)return '';
+  const f2=hplFin2(tr);
+  return hplShort(fin)+(f2?' / '+hplShort(f2):'')+' on '+hplShort(sub)+' · '+tr.querySelector('.hfaces').value;
+}
 function rebuildHplBuilds(){
   for(const k in HPL_BUILDS)delete HPL_BUILDS[k];
   document.querySelectorAll('#tbhpl tr').forEach(tr=>{
-    const sub=tr.querySelector('.hsub').value.trim(),fin=tr.querySelector('.hfin').value.trim();
-    if(!sub||!fin)return;
+    const sub=tr.querySelector('.hsub').value.trim(),lab=hplLabel(tr);
+    tr.querySelector('.hfin2').style.display=tr.querySelector('.hfaces').value==='2F'?'':'none';
+    if(!lab)return;
+    // Rows already using this board follow when it is edited (a second colour added, say).
+    const was=tr.dataset.lbl||'';tr.dataset.lbl=lab;
+    if(was&&was!==lab&&![].some.call(document.querySelectorAll('#tbhpl tr'),x=>x!==tr&&hplLabel(x)===was))
+      document.querySelectorAll('#grpWrap .fin').forEach(i=>{if(i.value.trim()===was)i.value=lab;});
     const sm=SKU[sub]||parseSku(sub);
     // thickness = substrate only; the ~1mm HPL per face is not added (MSSI convention)
-    HPL_BUILDS[fin+' on '+sub+' · '+tr.querySelector('.hfaces').value]={th:sm?sm.th:''};
+    HPL_BUILDS[lab]={th:sm?sm.th:''};
   });
   // The laminated boards stay pinned at the top of the material list; real
   // catalogue results are appended under them by fillList() as the client types.
@@ -2269,25 +2289,30 @@ function cutSvcName(subMat){
 function hplRowHtml(){
   return '<tr><td class="cl-rn"></td>'+
    '<td><input class="hsub" list="sublist" placeholder="search or type" oninput="hplRow(this)"></td>'+
-   '<td><input class="hfin" list="hpllist" placeholder="search or type" oninput="hplRow(this)"></td>'+
+   '<td><input class="hfin" list="hpllist" placeholder="search or type" oninput="hplRow(this)">'+
+   '<input class="hfin2" list="hpllist" style="display:none;margin-top:3px" placeholder="other side: blank = same colour" title="HPL for the other side. Leave blank when both sides are the same colour." oninput="hplRow(this)"></td>'+
    '<td><select class="hfaces" onchange="hplRow(this)"><option>1F</option><option>2F</option></select></td>'+
    '<td class="num"><input class="W" type="number" min="0" placeholder="0" oninput="hplRow(this)"></td>'+
    '<td class="num"><input class="L" type="number" min="0" placeholder="0" oninput="hplRow(this)"></td>'+
    '<td class="num"><input class="qty" type="number" min="0" placeholder="0" oninput="hplRow(this)"></td>'+
    '<td class="chk-cell"><input type="checkbox" class="hcut" onchange="hplRow(this)"></td>'+
+   '<td style="font-size:.72rem;white-space:nowrap"><label style="display:block;cursor:pointer"><input type="checkbox" class="hcsH" onchange="hplRow(this)"> HPL</label>'+
+   '<label style="display:block;cursor:pointer"><input type="checkbox" class="hcsB" onchange="hplRow(this)"> Board</label></td>'+
    '<td class="svc-cell">—</td><td class="cl-area">0.000</td>'+
    '<td class="c-x"><button class="cl-x" onclick="this.closest(\'tr\').remove();rebuildHplBuilds();syncCutlist();recalc()">×</button></td></tr>';
 }
 function addHpl(n){const b=document.getElementById('tbhpl');
   for(let i=0;i<n;i++)b.insertAdjacentHTML('beforeend',hplRowHtml());recalc();}
 function hplRow(el){
-  const tr=el.closest('tr'),sub=tr.querySelector('.hsub'),fin=tr.querySelector('.hfin');
+  const tr=el.closest('tr'),sub=tr.querySelector('.hsub'),fin=tr.querySelector('.hfin'),fin2=tr.querySelector('.hfin2');
   // refresh whichever list the client is actually typing into
   if(el===sub){ fillList('sublist',sub.value,'sub'); scheduleResolve(); }
-  if(el===fin){ fillList('hpllist',fin.value,'hpl'); scheduleResolve(); }
+  if(el===fin||el===fin2){ fillList('hpllist',el.value,'hpl'); scheduleResolve(); }
   const sm=SKU[sub.value],fm=SKU[fin.value];
   flagCustom(sub,sub.value.trim()!==''&&!sm);
   flagCustom(fin,fin.value.trim()!==''&&!fm);
+  flagCustom(fin2,fin2.value.trim()!==''&&!SKU[fin2.value]);
+  if(!fin2.value.trim()) fin2.title='HPL for the other side. Leave blank when both sides are the same colour.';
   const cell=tr.querySelector('.svc-cell');
   if(sub.value.trim()){
     // Substrate family comes off the SKU, so the lamination service resolves
@@ -2372,8 +2397,10 @@ function collectHpl(){
     const sub=tr.querySelector('.hsub').value.trim();if(!sub)return;
     const L=+tr.querySelector('.L').value||0,W=+tr.querySelector('.W').value||0,q=+tr.querySelector('.qty').value||0;
     const f=tr.querySelector('.hfaces').value;
-    out.push({sub:sub,fin:tr.querySelector('.hfin').value,faces:f,L:L,W:W,qty:q,
+    out.push({sub:sub,fin:tr.querySelector('.hfin').value,fin2:hplFin2(tr)||undefined,faces:f,L:L,W:W,qty:q,
       cut:tr.querySelector('.hcut').checked,svc:tr.querySelector('.svc-cell').textContent,
+      // Brought by the client (ModCraft: not priced, listed as customer-supplied).
+      csHpl:tr.querySelector('.hcsH').checked||undefined,csBoard:tr.querySelector('.hcsB').checked||undefined,
       area:L*W/1e6*q*(f==='2F'?2:1)});
   });
   return out;
@@ -2432,7 +2459,7 @@ function loadSample(){
 // Same order as Modcraft's screen and template (team's request, 2026-09-30). The upload finds
 // columns by HEADER, so files made from the older order still import.
 const XL_PANEL_HDR=['Group (cabinet/area)','Part','Material SKU','Thickness (mm)','Qty','Width (mm)','Length (mm)','Edge Band','Edge Material','Grain (L/W)','Services','Remarks'];
-const XL_HPL_HDR=['Substrate SKU','HPL Finish SKU','Faces (1F/2F)','Width (mm)','Length (mm)','Qty','Cut to size (Y/N)'];
+const XL_HPL_HDR=['Substrate SKU','HPL Finish SKU','Faces (1F/2F)','Width (mm)','Length (mm)','Qty','Cut to size (Y/N)','Client supplies HPL (Y/N)','Client supplies board (Y/N)','Other side finish (2F, if a different colour)'];
 const XL_HW_HDR=['Item','Qty','Unit','Notes'];
 /* Every client keeps their own edge-banding legend — "4 sides", "ALL AROUND",
    "TBLR", "2 long 1 short". Until now anything that was not one of our nine
@@ -2525,7 +2552,7 @@ function buildTemplateFallback(){
   add([XL_PANEL_HDR,
     ['Kitchen — Base Cabinet 1','Side panel','Real White PB 4x8 2F (18mm, Matte)',18,2,560,720,'1L 1S','Bamboo .5mmx22mm Matte PVC Premium Edgeband','L','Boring 35mm (Hinges) x 4 holes','hinge side is the left edge'],
     ['Kitchen — Base Cabinet 1','Door','Walnut 259 PB 4x8 2F (18mm, Matte)',18,2,296,716,'4S','Bamboo .5mmx22mm Matte PVC Premium Edgeband','L','']],'Cutting List');
-  add([XL_HPL_HDR,['Raw Boards 4x8 18mm MDF','Pure white 4x8 0.7mm HPL','2F',1220,2440,4,'N']],'HPL Lamination');
+  add([XL_HPL_HDR,['Raw Boards 4x8 18mm MDF','Pure white 4x8 0.7mm HPL','2F',1220,2440,4,'N','N','N','']],'HPL Lamination');
   add([XL_HW_HDR,['Overlay hinge',4,'pcs','2 per door']],'Hardware');
   // The catalogue is 124,132 names — it cannot be shipped in the workbook, and
   // a stale copy would be worse than none. Point at the live form instead.
@@ -2825,6 +2852,13 @@ function uploadTemplate(e){
         tr.querySelector('.L').value=+(wl?r[4]:r[3])||'';tr.querySelector('.W').value=+(wl?r[3]:r[4])||'';
         tr.querySelector('.qty').value=+r[5]||'';
         tr.querySelector('.hcut').checked=/^y/i.test((r[6]||'').toString());
+        // Optional columns, found by heading so older files still import.
+        const cH=hh.findIndex(x=>/suppl/i.test(x||'')&&/hpl/i.test(x||'')),cB=hh.findIndex(x=>/suppl/i.test(x||'')&&/board|substrate/i.test(x||''));
+        // Two finishes can only be two faces.
+        const c2=hh.findIndex(x=>/other\s*side|second|2nd/i.test(x||'')),f2=c2>=0?String(r[c2]||'').trim():'';
+        if(f2){tr.querySelector('.hfin2').value=bySku(f2);tr.querySelector('.hfaces').value='2F';}
+        if(cH>=0)tr.querySelector('.hcsH').checked=/^y/i.test((r[cH]||'').toString());
+        if(cB>=0)tr.querySelector('.hcsB').checked=/^y/i.test((r[cB]||'').toString());
         hplRow(tr.querySelector('.hsub'));});
       if(document.querySelectorAll('#tbhpl tr').length){
         document.getElementById('mt-hpl').classList.add('active');
@@ -2859,7 +2893,7 @@ function scheduleResolve(){ clearTimeout(_resolveTimer); _resolveTimer=setTimeou
 
 async function resolveImported(quiet){
   const c=modcraft(); if(!c) return;
-  const fields=[...document.querySelectorAll('#grpWrap .fin, #grpWrap .emat, #tbhpl .hsub, #tbhpl .hfin')];
+  const fields=[...document.querySelectorAll('#grpWrap .fin, #grpWrap .emat, #tbhpl .hsub, #tbhpl .hfin, #tbhpl .hfin2')];
   const names=[...new Set(fields.map(f=>f.value.trim()).filter(v=>v&&!SKU[v]&&!HPL_BUILDS[v]))];
   if(!names.length) return;
   for(let i=0;i<names.length;i+=200){                       // URL length, not a DB limit
@@ -2894,9 +2928,9 @@ function goPreview(){
   let html='';
   if(hpl.length){
     html+='<div class="pv-sec"><h5>HPL Lamination</h5><div class="pv-scroll"><table class="pv"><thead><tr>'+
-      '<th>#</th><th>Substrate</th><th>HPL finish</th><th>Faces</th><th>W</th><th>L</th><th>Qty</th><th>Service</th><th>Lam. m²</th></tr></thead><tbody>'+
-      hpl.map((r,i)=>'<tr><td class="mono">'+(i+1)+'</td><td>'+dash(r.sub)+'</td><td>'+dash(r.fin)+'</td><td class="mono">'+r.faces+
-        '</td><td class="mono">'+r.W+'</td><td class="mono">'+r.L+'</td><td class="mono">'+r.qty+'</td><td>'+dash(r.svc)+
+      '<th>#</th><th>Substrate</th><th>HPL finish</th><th>Faces</th><th>W</th><th>L</th><th>Qty</th><th>You supply</th><th>Service</th><th>Lam. m²</th></tr></thead><tbody>'+
+      hpl.map((r,i)=>'<tr><td class="mono">'+(i+1)+'</td><td>'+dash(r.sub)+'</td><td>'+dash(r.fin)+(r.fin2?'<br>other side: '+esc(r.fin2):'')+'</td><td class="mono">'+r.faces+
+        '</td><td class="mono">'+r.W+'</td><td class="mono">'+r.L+'</td><td class="mono">'+r.qty+'</td><td>'+dash([r.csHpl?'HPL':'',r.csBoard?'Board':''].filter(Boolean).join(' + '))+'</td><td>'+dash(r.svc)+
         '</td><td class="mono">'+r.area.toFixed(3)+'</td></tr>').join('')+'</tbody></table></div></div>';
   }
   if(panels.length){
