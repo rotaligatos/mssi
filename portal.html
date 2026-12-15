@@ -2038,7 +2038,7 @@ function fillLists(){
 const HPL_BUILDS={};
 /* A 2F board may carry a different colour on each side (2026-12-15, same as ModCraft).
    hplFin2 = the other side's HPL, '' when blank, the same colour, or the board is 1F.
-   ⚠ hplLabel must build the same text as ModCraft's _hplBuildLabel — that is how a panel
+   ⚠ hplLabel and the short names must match ModCraft's — that is how a panel
    finds its build again when the order is opened there. */
 const hplShort=v=>String(v||'').split(' — ')[0].trim();
 function hplFin2(tr){
@@ -2051,15 +2051,55 @@ function hplLabel(tr){
   const f2=hplFin2(tr);
   return hplShort(fin)+(f2?' / '+hplShort(f2):'')+' on '+hplShort(sub)+' · '+tr.querySelector('.hfaces').value;
 }
+// SHORT NAME of an HPL build (Rommel, 2026-12-15): "Laminated Cement (Stone)/Envy Pearl HPL PB 4x8 1F 18mm"
+// instead of both catalogue names joined. Board colour first (only when the board already has one; a raw
+// board just gives "Envy Pearl HPL MDF 4x8 2F 18mm"), then the HPL, then board type, size, HPL faces,
+// thickness. The exact SKUs stay on the quotation's own lines. '' when the board type cannot be read.
+// ⚠ ModCraft and the MSSI website carry the same copy of these three functions.
+function hplTitle(s){
+  s=s.replace(/\(\s*[,\s]*\)/g,' ').replace(/\s+/g,' ').replace(/^[\s,\/-]+|[\s,\/-]+$/g,'');
+  return s&&s===s.toUpperCase()?s.toLowerCase().replace(/(^|[\s\/(-])([a-z])/g,function(m,a,b){ return a+b.toUpperCase(); }):s;
+}
+function hplShortName(sub,fin,fin2,faces){
+  var strip=function(v){ return String(v||'').split(' — ')[0].replace(/\[[^\]]*\]/g,' '); };
+  var mm=/(\d*\.?\d+)\s*mm\b/ig, size=/\b(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\b/i;
+  var f=[fin,fin2].map(function(v){ return hplTitle(strip(v).replace(mm,' ').replace(size,' ').replace(/\bhpl\b/ig,' ')); }).filter(Boolean);
+  var b=strip(sub), th=/(\d*\.?\d+)\s*mm\b/i.exec(b), sz=size.exec(b);
+  var type=/\b(marine\s+plywood|plywood|mdf|pb|particle\s*board|hdf|versaboard|compact(?:\s+laminate)?)\b(?:[\s-]*(?:h?mr)\b)?/i.exec(b);
+  if(!f.length||!type) return '';
+  var ty=type[0].replace(/[\s-]*h?mr$/i,'-MR');
+  ty=/^(mdf|pb|hdf)/i.test(ty)?ty.toUpperCase():hplTitle(ty.toUpperCase()).replace(/-Mr$/,'-MR');
+  var par=/\(([^)]*)\)/.exec(b), tex=par?hplTitle(par[1].replace(mm,' ')):'';
+  var col=hplTitle(b.replace(/\([^)]*\)/g,' ').replace(type[0],' ').replace(mm,' ').replace(size,' ')
+    .replace(/\b(raw|laminated|melamine|boards?|[12]\s*f)\b/ig,' '));
+  return (col?'Laminated '+col+(tex?' ('+tex+')':'')+'/':'')+f.join('/')+' HPL '+[ty,sz?sz[1]+'x'+sz[2]:'',faces,th?+th[1]+'mm':''].filter(Boolean).join(' ');
+}
+// One name per row, in row order. Two different boards giving the same short name (a [CWLI ONLY] twin,
+// say): the first keeps it, the later one keeps its full name, so a panel never finds the wrong board.
+function hplNames(list,full){
+  var own={};
+  return list.map(function(h){
+    var l=full(h); if(!l) return '';
+    var s=hplShortName(h.sub,h.fin,h.f2,h.faces||'1F');
+    if(!s) return l;
+    if(own[s]===undefined) own[s]=l;
+    return own[s]===l?s:l;
+  });
+}
+function hplRowNames(){
+  return hplNames([].map.call(document.querySelectorAll('#tbhpl tr'),tr=>({tr:tr,sub:tr.querySelector('.hsub').value.trim(),
+    fin:tr.querySelector('.hfin').value.trim(),f2:hplFin2(tr),faces:tr.querySelector('.hfaces').value})),h=>hplLabel(h.tr));
+}
 function rebuildHplBuilds(){
+  const names=hplRowNames();
   for(const k in HPL_BUILDS)delete HPL_BUILDS[k];
-  document.querySelectorAll('#tbhpl tr').forEach(tr=>{
-    const sub=tr.querySelector('.hsub').value.trim(),lab=hplLabel(tr);
+  document.querySelectorAll('#tbhpl tr').forEach((tr,ri)=>{
+    const sub=tr.querySelector('.hsub').value.trim(),lab=names[ri];
     tr.querySelector('.hfin2').style.display=tr.querySelector('.hfaces').value==='2F'?'':'none';
     if(!lab)return;
     // Rows already using this board follow when it is edited (a second colour added, say).
     const was=tr.dataset.lbl||'';tr.dataset.lbl=lab;
-    if(was&&was!==lab&&![].some.call(document.querySelectorAll('#tbhpl tr'),x=>x!==tr&&hplLabel(x)===was))
+    if(was&&was!==lab&&!names.some((x,k)=>k!==ri&&x===was))
       document.querySelectorAll('#grpWrap .fin').forEach(i=>{if(i.value.trim()===was)i.value=lab;});
     const sm=SKU[sub]||parseSku(sub);
     // thickness = substrate only; the ~1mm HPL per face is not added (MSSI convention)
