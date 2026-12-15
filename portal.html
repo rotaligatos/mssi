@@ -1160,7 +1160,7 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
             <b>Edge band</b> &mdash; which edges get banding, blank if none: <code>1L</code> one long &middot; <code>2L</code> both long &middot; <code>1S</code> one short &middot; <code>1L 1S</code> one long + one short &middot; <code>4S</code> all round. Long/short follows the piece, whichever way you set it up.<br>
             <b>Edge material</b> &mdash; the tape or strip; same catalogue as the boards.<br>
             <b>Grain</b> &mdash; which way the woodgrain runs on that piece. Set the job default above; click a row’s button to change just that piece (<b>N</b> = no grain, may be turned). Plain colours are turned to save boards unless you set a direction on the row; anything with a grain or pattern keeps its direction.<br>
-            <b>Services</b> &mdash; grooving, boring, routing, HPL lamination. Per-metre services ask which edge they run along; curved work uses <b>Manual Edgebanding</b> with a mm run. A <b>special cut</b> (notch, curve, inside cut) takes the mm the saw cannot do in one straight pass; if that panel is edge banded, it is banded by hand &mdash; give its banded length along the real outline as Manual Edgebanding.
+            <b>Additional services</b> &mdash; grooving, boring, routing, HPL lamination. Per-metre services ask which edge they run along; curved work uses <b>Manual Edgebanding</b> with a mm run. A <b>special cut</b> (notch, curve, inside cut) takes the mm the saw cannot do in one straight pass; if that panel is edge banded, it is banded by hand &mdash; give its banded length along the real outline as Manual Edgebanding.
           </div>
         </div>
 
@@ -2334,7 +2334,7 @@ function panelHead(){
    '<th class="c-thk">Thk</th><th class="c-qty">Qty</th><th class="c-dim">Width mm</th><th class="c-dim">Length mm</th>'+
    '<th class="c-ebt">Edge band</th><th class="c-emat">Edge material</th>'+
    '<th class="c-grain" title="Which way the grain runs on this piece">Grain</th>'+
-   '<th class="c-svc">Services</th>'+
+   '<th class="c-svc">Additional services</th>'+
    '<th class="cl-area">Area m²</th>'+
    '<th class="c-rmk" title="Anything about this panel we would not know from the numbers">Remarks</th>'+
    '<th class="c-x"></th></tr></thead>';
@@ -3157,7 +3157,7 @@ function showPreview(){
     groups.forEach(gn=>{
       const rows=panels.filter(p=>p.group===gn);
       html+='<div class="grp-name">'+esc(gn)+'</div><div class="pv-scroll"><table class="pv"><thead><tr>'+
-        '<th>#</th><th>Part</th><th>Material</th><th>Thk</th><th>Qty</th><th>W</th><th>L</th><th>Edge</th><th>Edge material</th><th>Grain</th><th>Services</th><th>Area m²</th><th>Remarks</th></tr></thead><tbody>'+
+        '<th>#</th><th>Part</th><th>Material</th><th>Thk</th><th>Qty</th><th>W</th><th>L</th><th>Edge</th><th>Edge material</th><th>Grain</th><th>Additional services</th><th>Area m²</th><th>Remarks</th></tr></thead><tbody>'+
         rows.map((r,i)=>'<tr><td class="mono">'+(i+1)+'</td><td>'+dash(r.part)+'</td><td>'+dash(r.mat)+
           '</td><td class="mono">'+dash(r.th)+'</td><td class="mono">'+r.qty+'</td><td class="mono">'+r.W+
           '</td><td class="mono">'+r.L+'</td><td class="mono">'+dash(r.ebt)+'</td><td>'+dash(r.emat)+
