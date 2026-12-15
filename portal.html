@@ -504,6 +504,13 @@ body.loaded .a1{transition-delay:.05s}body.loaded .a2{transition-delay:.18s}body
 .grain:hover{border-color:var(--accent);color:var(--text)}
 .grain.flip{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500}
 .grain .ax{font-weight:600}
+.cl-tbl input.nofit{border-color:#c2703f!important;box-shadow:0 0 0 1px #c2703f inset;color:#c2703f}
+.gq-row{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;padding:.7rem 0;border-top:1px solid var(--line)}
+.gq-note{color:var(--muted);text-align:left}
+.gq-btns{display:flex;gap:.4rem;flex-wrap:wrap}
+.gq-btns .addrow.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.gq-dir{margin-top:.4rem;padding:.9rem 0 0;border-top:1px solid var(--line);font-size:.92rem}
+.gq-warn{margin-top:.9rem;border:1px solid #c2703f;border-radius:8px;padding:.7rem .9rem;font-size:.88rem}
 th.c-grain,td.c-grain{width:3.4rem;text-align:center}
 
 /* portfolio map — the section IS the map now.
@@ -824,6 +831,9 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
 #grpWrap .cl-tbl td:nth-child(11),#grpWrap .cl-tbl th:nth-child(11){min-width:360px}
 #grpWrap .cl-tbl td:nth-child(13),#grpWrap .cl-tbl th:nth-child(13){min-width:210px}
 .cl-tbl input.rmk{width:100%}
+.cl-tbl input[type=checkbox]{width:auto;vertical-align:middle}
+#hplCard .cl-tbl{min-width:1120px}
+#hplCard .c-qty{min-width:66px}#hplCard .c-dim{min-width:84px}#hplCard th:nth-child(4){min-width:72px}
 #grpWrap .cl-tbl th:nth-child(1),#grpWrap .cl-tbl td:nth-child(1),
 #grpWrap .cl-tbl th:nth-child(2),#grpWrap .cl-tbl td:nth-child(2){
   position:sticky;background:var(--bg-2)}
@@ -1074,7 +1084,7 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
             </div>
             <div class="rail-set">
               <span class="lbl">Woodgrain runs along</span>
-              <span class="seg"><button id="gr-L" class="on" onclick="setGrain('L')">Length</button><button id="gr-W" onclick="setGrain('W')">Width</button></span>
+              <span class="seg"><button id="gr-L" class="on" onclick="setGrain('L')">Length</button><button id="gr-W" onclick="setGrain('W')">Width</button><button id="gr-N" onclick="setGrain('N')" title="Plain boards: pieces may be turned to use fewer boards">No grain</button></span>
             </div>
           </div>
         </aside>
@@ -1145,10 +1155,11 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
             <span>Total area: <b id="tArea">0.000</b> m&sup2;</span>
             <span>Materials used: <b id="tSkus">0</b></span>
           </div>
+          <div id="fitWarn" style="display:none;margin-top:.5rem;color:#c2703f;font-weight:600;font-size:.88rem"></div>
           <div class="cl-legend">
             <b>Edge band</b> &mdash; which edges get banding, blank if none: <code>1L</code> one long &middot; <code>2L</code> both long &middot; <code>1S</code> one short &middot; <code>1L 1S</code> one long + one short &middot; <code>4S</code> all round. Long/short follows the piece, whichever way you set it up.<br>
             <b>Edge material</b> &mdash; the tape or strip; same catalogue as the boards.<br>
-            <b>Grain</b> &mdash; which way the woodgrain runs on that piece. Set the job default above; click a row’s button to run that one the opposite way. This fixes how the part may be turned when we nest the boards, so it changes both the look and the yield.<br>
+            <b>Grain</b> &mdash; which way the woodgrain runs on that piece. Set the job default above; click a row’s button to change just that piece (<b>N</b> = no grain, may be turned). Plain colours are turned to save boards unless you set a direction on the row; anything with a grain or pattern keeps its direction.<br>
             <b>Services</b> &mdash; grooving, boring, routing, HPL lamination. Per-metre services ask which edge they run along; curved work uses <b>Manual Edgebanding</b> with a mm run. A <b>special cut</b> (notch, curve, inside cut) takes the mm the saw cannot do in one straight pass; if that panel is edge banded, it is banded by hand &mdash; give its banded length along the real outline as Manual Edgebanding.
           </div>
         </div>
@@ -1307,6 +1318,9 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
 </div></footer>
 
 <!-- AUTH MODAL -->
+<div class="modal-overlay" id="grainModal"><div class="modal" style="width:min(620px,100%)">
+  <button class="modal-close" onclick="grainClose()" aria-label="Close">×</button>
+  <div class="modal-body" id="grainBody"></div></div></div>
 <div class="modal-overlay" id="authModal"><div class="modal">
   <button class="modal-close" onclick="closeModal()">×</button>
   <div class="modal-head"><div class="brand"><span class="lock"><span class="wm">MSSI</span><span class="full">Module System and Services, Inc.</span></span></div></div>
@@ -1803,7 +1817,8 @@ function sendOrder(){
       rows:panels.length,
       materials:[...new Set(panels.map(p=>p.mat).filter(Boolean))].length,
       hpl:hpl.length, hardware:hw.length,
-      area:+panels.reduce((a,p)=>a+(p.area||0),0).toFixed(3)
+      area:+panels.reduce((a,p)=>a+(p.area||0),0).toFixed(3),
+      grainSaid:grainSaid()
     }
   };
   sendToModcraft('Cutting List',fields,cutList,'o_files')
@@ -2051,11 +2066,7 @@ function hplLabel(tr){
   const f2=hplFin2(tr);
   return hplShort(fin)+(f2?' / '+hplShort(f2):'')+' on '+hplShort(sub)+' · '+tr.querySelector('.hfaces').value;
 }
-// SHORT NAME of an HPL build (Rommel, 2026-12-15): "Laminated Cement (Stone)/Envy Pearl HPL PB 4x8 1F 18mm"
-// instead of both catalogue names joined. Board colour first (only when the board already has one; a raw
-// board just gives "Envy Pearl HPL MDF 4x8 2F 18mm"), then the HPL, then board type, size, HPL faces,
-// thickness. The exact SKUs stay on the quotation's own lines. '' when the board type cannot be read.
-// ⚠ ModCraft and the MSSI website carry the same copy of these three functions.
+/* >>> MODCRAFT SHARED — copied by tools/sync_from_modcraft.js, do not edit here */
 function hplTitle(s){
   s=s.replace(/\(\s*[,\s]*\)/g,' ').replace(/\s+/g,' ').replace(/^[\s,\/-]+|[\s,\/-]+$/g,'');
   return s&&s===s.toUpperCase()?s.toLowerCase().replace(/(^|[\s\/(-])([a-z])/g,function(m,a,b){ return a+b.toUpperCase(); }):s;
@@ -2074,8 +2085,6 @@ function hplShortName(sub,fin,fin2,faces){
     .replace(/\b(raw|laminated|melamine|boards?|[12]\s*f)\b/ig,' '));
   return (col?'Laminated '+col+(tex?' ('+tex+')':'')+'/':'')+f.join('/')+' HPL '+[ty,sz?sz[1]+'x'+sz[2]:'',faces,th?+th[1]+'mm':''].filter(Boolean).join(' ');
 }
-// One name per row, in row order. Two different boards giving the same short name (a [CWLI ONLY] twin,
-// say): the first keeps it, the later one keeps its full name, so a panel never finds the wrong board.
 function hplNames(list,full){
   var own={};
   return list.map(function(h){
@@ -2085,6 +2094,172 @@ function hplNames(list,full){
     if(own[s]===undefined) own[s]=l;
     return own[s]===l?s:l;
   });
+}
+function _prodSizeFromName(text){
+  var t=String(text||'').toLowerCase().replace(/×/g,'x').replace(/[’′']/g,'');
+  if(/\son\s/.test(t)) t=t.split(/\son\s/).pop();
+  var mm=t.match(/(?:^|[^\d.x])(\d{3,4})\s*(?:mm)?\s*x\s*(\d{3,4})(?!\d|\s*x)/);
+  if(mm&&Math.min(+mm[1],+mm[2])>=600&&Math.max(+mm[1],+mm[2])>=1200){
+    var a=Math.min(+mm[1],+mm[2]), b=Math.max(+mm[1],+mm[2]); return {w:a,h:b,label:a+'×'+b};
+  }
+  var ft=t.match(/(?:^|[^\d.x])(2\.67|[2-9]|1[0-2])\s*(?:ft)?\s*x\s*(2\.67|[2-9]|1[0-2])(?![\d.]|\s*(?:mm|x|-))/);
+  if(!ft) return null;
+  var lo=Math.min(+ft[1],+ft[2]), hi=Math.max(+ft[1],+ft[2]);
+  if(lo>6||hi<4) return null;
+  var toMm=function(f){ return f===2.67?813:Math.round(f*305); };
+  return {w:toMm(lo),h:toMm(hi),label:lo+'x'+hi};
+}
+function _grainTokens(t){
+  return String(t||'').toLowerCase().replace(/\[[^\]]*\]/g,' ').replace(/\d+(\.\d+)?\s*[x×]\s*\d+(\.\d+)?(\s*mm)?/g,' ')
+    .replace(/\d*\.?\d+\s*mm\b/g,' ').replace(/\b[12]\s*f\b/g,' ').split(/[^a-z0-9]+/).filter(function(w){ return w&&!_BOARD_WORDS.test(w)&&!/^(samples?|floor|stippl|hi|f)$/.test(w); });
+}
+function _grainAnswered(t,g){
+  var ks=Object.keys(_GRAIN_ANS).filter(function(k){ return k&&_GRAIN_ANS[k]&&_GRAIN_ANS[k].g===g; }); if(!ks.length) return null;
+  // Brackets hold the finish ("(18mm, Matte, Featherlight)"); a grained finish is caught by its own word.
+  var s=' '+_grainTokens(String(t||'').replace(/\([^)]*\)/g,' ')).join(' ')+' ', hit=false;
+  ks.sort(function(a,b){ return b.length-a.length; }).forEach(function(k){
+    while(s.indexOf(' '+k+' ')>=0){ s=s.replace(' '+k+' ',' '); hit=true; } });
+  return hit?s.trim():null;
+}
+function _colourGrain(name,hpl){
+  var t=String(name||'').replace(/\[[^\]]*\]/g,' '); if(hpl) t=t.replace(_HPL_EXTRA,' ');
+  if(_isGrainedMaterial(t)) return {g:'grain'};
+  if(hpl?_isPlainHpl({material:'HPL',color:name,faces:2,hplName:'x'}):_isPlainBoard(t)) return {g:'plain',answered:_grainParts(t).filter(function(p){ return _GRAIN_ANS[p.key]; })};
+  if(/\bply(wood)?\b/i.test(t)&&/\braw\b/i.test(t)) return {g:'fixed'};
+  var ask=_grainParts(t).filter(function(p){ return !_GRAIN_ANS[p.key]; });
+  return ask.length?{g:'ask',ask:ask}:{g:'fixed'};
+}
+function _grainParts(t){
+  return String(t||'').replace(/\([^)]*\)/g,' ').split('/').map(function(part){
+    var w=_grainTokens(part);
+    if(!w.some(function(x){ return /[a-z]{2}/.test(x)&&!_PLAIN_WORDS.test(x); })) return null;
+    var asTyped=w.map(function(x){ var m=new RegExp('\\b'+x+'\\b','i').exec(part); return m?m[0]:x; }).join(' ');
+    return {key:w.join(' '),label:hplTitle(asTyped)};
+  }).filter(Boolean);
+}
+function _isGrainedMaterial(t){
+  if(_grainAnswered(t,'grain')!==null) return true;
+  return /wood\s*grain|woodgrain|cross\s*cut|softwood|hardwood|textile|fabric|linen|marble|granite|stone|concrete|cement|terrazzo|\b(oak|walnut|acacia|cherry|teak|maple|ash|beech|elm|wenge|mahogany|pine|narra|alder|emperado|bologna|zebrano|ebony|sapele|rosewood|birch|cedar|driftwood|chestnut|hickory|pecan|olive|timber|wood|grain)\b/i.test(String(t||''));
+}
+var _PLAIN_WORDS=/^(real|warm|white|black|graphite|dark|light|gray|grey|beige|ivory|cream|yellow|blue|red|green|eco|italian|german|plain|solid|uni|orange|pink|brown|navy|anthracite|charcoal|almond|sand|taupe|off)$/;
+var _BOARD_WORDS=/^(pb|mdf|hdf|plywood|ply|mr|hmr|mfc|board|boards|raw|particle|particleboard|marine|melamine|laminate|laminated|matte|matt|supermatte|stipple|gloss|glossy|high|hi|satin|smooth|face|faces|faced|sided|side|and|with|x|ft|mm|triplestar|star|uv|hg|world|class|depot|only|wcl|wcli|mssi|cwli|s)$/;
+function _isPlainBoard(t){
+  t=String(t||'').toLowerCase();
+  if(!t.trim()||_isGrainedMaterial(t)) return false;
+  if(/\bply(wood)?\b/.test(t)&&/\braw\b/.test(t)) return false;
+  var words=t.replace(/[^a-z]+/g,' ').split(' ').filter(function(w){ return w&&!/^\d*[fx]?$/.test(w)&&!_BOARD_WORDS.test(w); });
+  if(!words.length) return /\b(raw|mdf|pb|particle)\b/.test(t);
+  if(words.every(function(w){ return _PLAIN_WORDS.test(w); })) return true;
+  // Colours a person has said are plain. A leftover code number is another colour of that name.
+  var rest=_grainAnswered(t,'plain');
+  return rest!==null&&rest.split(' ').every(function(w){ return !w||_PLAIN_WORDS.test(w); });
+}
+var _HPL_EXTRA=/\b(hpl|rehau|anti|fingerprint|pearl|pure|dull|silver|british|cerulean|electric|yellowish|khaki|classic)\b/ig;
+function _isPlainHpl(c){
+  if(!/\bhpl\b/i.test((c.material||'')+' '+(c.color||'')+' '+(c.notes||''))) return null;
+  var plain=function(t){
+    t=String(t||'').replace(/\[[^\]]*\]/g,' ');
+    var rest=t.replace(_HPL_EXTRA,' ');
+    return rest!==t&&!/[a-z]{3}/i.test(rest.replace(/\b(raw|board|boards|mm)\b/ig,' '))?/\b(pure|dull|silver|british|cerulean|electric|yellowish|khaki)\b/i.test(t):_isPlainBoard(rest);
+  };
+  var cols=[c.color,c.colorB].filter(function(x){ return String(x||'').trim(); });
+  if(!cols.length||!cols.every(plain)) return false;
+  if(!c.hplName&&_isGrainedMaterial([c.texture,c.textureB].join(' '))) return false;
+  if(+c.faces===2) return true;
+  return _isPlainBoard([c.boardText||c.catalogName,c.outsourceName].filter(Boolean).join(' ')||c.material);
+}
+/* <<< MODCRAFT SHARED */
+/* Colours whose grain is known beyond the rules above: what MSSI staff answered in ModCraft (read once,
+   answers only) and what THIS client says on this list (said:true, sent with the order). */
+var _GRAIN_ANS={};
+function loadKnownGrain(){
+  const c=(typeof modcraft==='function')?modcraft():null; if(!c) return;
+  c.rpc('catalogue_grain').then(({data})=>{ if(data&&typeof data==='object'){ for(const k in data) if(!(_GRAIN_ANS[k]&&_GRAIN_ANS[k].said)) _GRAIN_ANS[k]=data[k]; recalc(); } }).catch(()=>{});
+}
+/* The colours and board behind one row: an HPL board by its own finish(es), else the material itself. */
+function rowColours(mat){
+  const m=String(mat||'').trim(); if(!m) return null;
+  const names=hplRowNames(), trs=document.querySelectorAll('#tbhpl tr');
+  for(let k=0;k<trs.length;k++) if(names[k]===m||hplLabel(trs[k])===m){
+    const tr=trs[k], two=tr.querySelector('.hfaces').value==='2F', sub=tr.querySelector('.hsub').value.trim();
+    return {board:sub, list:[[hplShort(tr.querySelector('.hfin').value),true],[hplShort(hplFin2(tr)),true]].concat(two?[]:[[sub,false]]).filter(x=>x[0]), hpl:true};
+  }
+  return {board:m, list:[[m,/\bhpl\b/i.test(m)]]};
+}
+/* 'grain' | 'plain' | 'fixed' | 'ask' for a row, and the names to ask about. One grained side decides. */
+function rowGrainKind(mat){
+  const rc=rowColours(mat); if(!rc) return {g:'fixed',ask:[]};
+  const res=rc.list.map(n=>{const t=_colourGrain(n[0],n[1]);
+    (t.ask||[]).forEach(q=>{ if(n[1]&&rc.hpl) q.label=hplTitle(n[0].replace(/\[[^\]]*\]|\d+\s*x\s*\d+|\d*\.?\d+\s*mm|\bhpl\b/ig,' '))+' HPL'; });
+    return t;});
+  const has=g=>res.some(x=>x.g===g);
+  return {g:has('grain')?'grain':has('fixed')?'fixed':has('ask')?'ask':'plain', ask:[].concat(...res.map(x=>x.ask||[])), board:rc.board};
+}
+/* Does the piece go on its board? Same sizes and 3mm saw cut as ModCraft. '' = it fits. */
+function rowFitIssue(tr){
+  const L=+tr.querySelector('.L').value||0,W=+tr.querySelector('.W').value||0,mat=tr.querySelector('.fin').value;
+  if(!L||!W||!mat.trim()) return '';
+  const k=rowGrainKind(mat), named=_prodSizeFromName(k.board), b=named||{w:1220,h:2440,label:'4x8'}, kerf=3;
+  const dim=(x,a)=>x===a||x+kerf<=a, on=(l,w)=>dim(l,b.h)&&dim(w,b.w);
+  if(on(L,W)) return '';
+  const own=tr.querySelector('.grain').dataset.g||'', eff=own||GRAIN, free=eff==='N'||(!own&&k.g==='plain');
+  const bd=b.label+' board ('+b.w+' × '+b.h+' mm)';
+  if(on(W,L)) return free?'':'This piece only fits the '+bd+' if it is turned, and its grain is set along the '+(eff==='W'?'width':'length')+'. Swap Width and Length if they were typed the wrong way round, or change the Grain.';
+  const p=(n,x,a)=>dim(x,a)?'':n+' '+x+(x>a?' is '+(x-a)+' mm over the '+a+' side':' leaves no room for the '+kerf+' mm saw cut (use '+a+' or '+(a-kerf)+' or less)');
+  return 'Too big for the '+bd+': '+[p('Length',L,b.h),p('Width',W,b.w)].filter(Boolean).join('; ')+'. Choose a bigger board, or split the piece.'+(named?'':' (The material does not say its size, so 4x8 is assumed.)');
+}
+function markFit(tr){
+  const why=rowFitIssue(tr);
+  ['.L','.W'].forEach(q=>{const i=tr.querySelector(q); i.classList.toggle('nofit',!!why); if(why) i.title=why; else i.removeAttribute('title');});
+  return why;
+}
+/* ---------- grain question (Rommel, 2026-12-15) ----------
+   Before the review step, a colour neither the rules nor MSSI staff can place is put to the client, who has
+   the sample in hand. The answer goes with the order (totals.grainSaid) for staff to confirm. */
+var _gq=null;
+function grainQuestion(next){
+  const ask={},free={};
+  document.querySelectorAll('#grpWrap tbody tr').forEach(tr=>{
+    const mat=tr.querySelector('.fin').value.trim();
+    if(!mat||!(+tr.querySelector('.L').value>0&&+tr.querySelector('.W').value>0)) return;
+    const own=tr.querySelector('.grain').dataset.g||'', k=rowGrainKind(mat);
+    if(k.g==='grain'){ if((own||GRAIN)==='N') free[mat]=1; return; }
+    if(k.g!=='ask'||(own&&own!=='N')) return;
+    k.ask.forEach(q=>{(ask[q.key]=ask[q.key]||{key:q.key,label:q.label,n:0,pick:''}).n++;});
+  });
+  const rows=Object.values(ask), fr=Object.keys(free);
+  if(!rows.length&&!fr.length){ next(); return; }
+  _gq={rows:rows,free:fr,next:next}; grainPaint(); document.getElementById('grainModal').classList.add('open');
+}
+function grainPaint(){
+  const esc=s=>String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c])), left=_gq.rows.filter(x=>!x.pick).length;
+  let h='<h3 style="margin:0 2rem .6rem 0">Check the grain</h3>';
+  if(_gq.rows.length){
+    h+='<p class="gq-note" style="margin:0 0 .9rem;font-size:.9rem">Do these have a grain or pattern (wood, stone, fabric), or are they a plain colour? Plain pieces can be turned to use fewer boards.</p>';
+    _gq.rows.forEach((x,i)=>{ h+='<div class="gq-row"><div><b>'+esc(x.label)+'</b><div class="gq-note" style="font-size:.78rem">on '+x.n+' row'+(x.n===1?'':'s')+'</div></div><div class="gq-btns">'
+      +[['grain','Has grain'],['plain','Plain colour'],['unsure','Not sure']].map(o=>'<button type="button" class="addrow'+(x.pick===o[0]?' on':'')+'" aria-pressed="'+(x.pick===o[0])+'" onclick="_gq.rows['+i+'].pick=\''+o[0]+'\';grainPaint()">'+o[1]+'</button>').join('')+'</div></div>'; });
+  }
+  h+='<div class="gq-dir"><b>Please double-check the grain direction.</b> Colours with grain will run:<div style="margin-top:.5rem"><span class="seg">'
+    +[['L','Length'],['W','Width'],['N','No grain']].map(o=>'<button type="button" class="'+(GRAIN===o[0]?'on':'')+'" onclick="setGrain(\''+o[0]+'\');grainPaint()">'+o[1]+'</button>').join('')+'</span></div></div>';
+  const fr=[...new Set((_gq.free||[]).concat(GRAIN==='N'?_gq.rows.filter(x=>x.pick==='grain').map(x=>x.label):[]))];
+  if(fr.length&&(GRAIN==='N'||[].some.call(document.querySelectorAll('#grpWrap .grain'),b=>b.dataset.g==='N')))
+    h+='<div class="gq-warn"><b>These have grain but may be turned:</b> '+esc(fr.join(', '))+'. Pieces may be cut across the grain. Choose Length or Width unless that is what you want.</div>';
+  h+='<div style="display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;margin-top:1.2rem"><button type="button" class="addrow" onclick="grainClose()">Back to the list</button>'
+    +'<button type="button" class="start-btn primary" '+(left?'disabled style="opacity:.55;cursor:not-allowed"':'')+' onclick="grainDone()">'+(left?left+' colour'+(left===1?'':'s')+' to answer':'Continue to review')+'</button></div>';
+  document.getElementById('grainBody').innerHTML=h;
+}
+function grainClose(){ document.getElementById('grainModal').classList.remove('open'); _gq=null; recalc(); }
+function grainDone(){
+  if(!_gq||_gq.rows.some(x=>!x.pick)) return;
+  _gq.rows.forEach(x=>{ _GRAIN_ANS[x.key]={g:x.pick,label:x.label,said:true}; });
+  const next=_gq.next; grainClose(); if(typeof saveDraftSoon==='function') saveDraftSoon(); next();
+}
+/* What the client answered, for the colours still on the list. */
+function grainSaid(){
+  const out={},on={};
+  document.querySelectorAll('#grpWrap .fin').forEach(i=>{ const rc=rowColours(i.value); if(rc) rc.list.forEach(n=>_grainParts(n[1]?n[0].replace(_HPL_EXTRA,' '):n[0]).forEach(q=>{on[q.key]=1;})); });
+  for(const k in _GRAIN_ANS) if(on[k]&&_GRAIN_ANS[k].said) out[k]={g:_GRAIN_ANS[k].g,label:_GRAIN_ANS[k].label};
+  return Object.keys(out).length?out:undefined;
 }
 function hplRowNames(){
   return hplNames([].map.call(document.querySelectorAll('#tbhpl tr'),tr=>({tr:tr,sub:tr.querySelector('.hsub').value.trim(),
@@ -2164,36 +2339,32 @@ function panelHead(){
    '<th class="c-rmk" title="Anything about this panel we would not know from the numbers">Remarks</th>'+
    '<th class="c-x"></th></tr></thead>';
 }
-/* GRAIN is the job default; a row may be flipped to run the other way. The button
-   always shows the EFFECTIVE direction for that piece, so the list can be read
-   without doing the arithmetic in your head. */
+/* GRAIN is the job default: L, W, or N (no grain, pieces may be turned). A row may say its own
+   (data-g), and only then is it sent: a blank row follows the job, so ModCraft may still turn a plain
+   colour to save boards. The button shows the EFFECTIVE direction, so nobody does it in their head. */
 var GRAIN='L';
-function otherAx(a){return a==='L'?'W':'L';}
+const GRAIN_WORD={L:'along the length',W:'along the width',N:'no grain, may be turned'};
+function paintGrain(b){
+  const own=b.dataset.g||'', g=own||GRAIN;
+  b.querySelector('.ax').textContent=g; b.classList.toggle('flip',!!own);
+  b.title=(own?'This piece: '+GRAIN_WORD[g]+'. ':'Follows the job setting: '+GRAIN_WORD[g]+'. ')+'Click to change it for this piece.';
+}
 function setGrain(a){
   GRAIN=a;
-  document.getElementById('gr-L').classList.toggle('on',a==='L');
-  document.getElementById('gr-W').classList.toggle('on',a==='W');
-  document.querySelectorAll('#grpWrap .grain').forEach(function(b){
-    b.querySelector('.ax').textContent=b.classList.contains('flip')?otherAx(a):a;});
+  ['L','W','N'].forEach(x=>document.getElementById('gr-'+x).classList.toggle('on',a===x));
+  document.querySelectorAll('#grpWrap .grain').forEach(b=>{ if(b.dataset.g===a) b.dataset.g=''; paintGrain(b); });
+  recalc(); if(typeof saveDraftSoon==='function') saveDraftSoon();
 }
 function flipGrain(btn){
-  btn.classList.toggle('flip');
-  const flipped=btn.classList.contains('flip');
-  btn.querySelector('.ax').textContent=flipped?otherAx(GRAIN):GRAIN;
-  btn.title=flipped
-    ?'Runs opposite the job setting — grain along '+otherAx(GRAIN)+'. Click to put it back.'
-    :'Grain direction for this piece. Click to run it the opposite way to the job setting.';
+  const seq=[''].concat(['L','W','N'].filter(x=>x!==GRAIN));
+  btn.dataset.g=seq[(seq.indexOf(btn.dataset.g||'')+1)%seq.length];
+  paintGrain(btn); recalc(); if(typeof saveDraftSoon==='function') saveDraftSoon();
 }
-function rowGrain(tr){
-  const b=tr.querySelector('.grain');
-  if(!b)return GRAIN;
-  return b.classList.contains('flip')?otherAx(GRAIN):GRAIN;
-}
+function rowGrain(tr){const b=tr.querySelector('.grain');return (b&&b.dataset.g)||'';}
 function setRowGrain(tr,ax){
-  const b=tr.querySelector('.grain');if(!b||!ax)return;
-  const want=String(ax).trim().toUpperCase()==='W'?'W':'L';
-  b.classList.toggle('flip',want!==GRAIN);
-  b.querySelector('.ax').textContent=want;
+  const b=tr.querySelector('.grain');if(!b)return;
+  const t=String(ax==null?'':ax).trim().toUpperCase(), want=/^N(ONE|O GRAIN)?$/.test(t)?'N':t.charAt(0)==='W'?'W':t.charAt(0)==='L'?'L':'';
+  b.dataset.g=want===GRAIN?'':want; paintGrain(b);
 }
 // Edge material — its own list, edgeband only. Sharing matlist meant the column
 // offered boards, which is never what belongs in it.
@@ -2375,14 +2546,17 @@ function addHw(n){const b=document.getElementById('tbh');
 
 /* ---------- totals ---------- */
 function recalc(){
-  let pcs=0,qty=0,area=0,n=0;const skus=new Set();
+  let pcs=0,qty=0,area=0,n=0,big=0;const skus=new Set();
   document.querySelectorAll('#grpWrap tbody tr').forEach(tr=>{
     tr.querySelector('.cl-rn').textContent=++n;
     const L=+tr.querySelector('.L').value||0,W=+tr.querySelector('.W').value||0,q=+tr.querySelector('.qty').value||0;
     const a=L*W/1e6*q;tr.querySelector('.cl-area').textContent=a.toFixed(3);
     if(L&&W){pcs++;qty+=q;area+=a;}
     const f=tr.querySelector('.fin').value.trim();if(f)skus.add(f);
+    if(markFit(tr))big++;
   });
+  const fw=document.getElementById('fitWarn');
+  if(fw){fw.style.display=big?'':'none';fw.textContent=big+' panel'+(big===1?' does':'s do')+' not fit the board — point at the marked size to see why.';}
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
   set('tLines',pcs);set('tPieces',qty);set('tArea',area.toFixed(3));set('tSkus',skus.size);
   let hn=0,hA=0;
@@ -2425,7 +2599,7 @@ function collectPanels(){
         ebt:tr.querySelector('.ebt').value,ebtRaw:tr.dataset.ebtRaw||'',
         specialCut:svcs.some(x=>/special\s*cut/i.test(x))?'SPECIAL CUT':'',
         emat:tr.querySelector('.emat').value,
-        grain:rowGrain(tr),grainFlipped:rowGrain(tr)!==GRAIN,
+        grain:rowGrain(tr),grainEff:rowGrain(tr)||GRAIN,
         svcs:svcs,area:L*W/1e6*q});
     });
   });
@@ -2498,7 +2672,7 @@ function loadSample(){
 /* ---------- Excel ---------- */
 // Same order as Modcraft's screen and template (team's request, 2026-09-30). The upload finds
 // columns by HEADER, so files made from the older order still import.
-const XL_PANEL_HDR=['Group (cabinet/area)','Part','Material SKU','Thickness (mm)','Qty','Width (mm)','Length (mm)','Edge Band','Edge Material','Grain (L/W)','Services','Remarks'];
+const XL_PANEL_HDR=['Group (cabinet/area)','Part','Material SKU','Thickness (mm)','Qty','Width (mm)','Length (mm)','Edge Band','Edge Material','Grain (L/W/N)','Services','Remarks'];
 const XL_HPL_HDR=['Substrate SKU','HPL Finish SKU','Faces (1F/2F)','Width (mm)','Length (mm)','Qty','Cut to size (Y/N)','Client supplies HPL (Y/N)','Client supplies board (Y/N)','Other side finish (2F, if a different colour)'];
 const XL_HW_HDR=['Item','Qty','Unit','Notes'];
 /* Every client keeps their own edge-banding legend — "4 sides", "ALL AROUND",
@@ -2641,7 +2815,7 @@ const PANEL_WEAK=[{k:1,re:/description|^desc$|^name$|^item$|^items$|^panelname$/
   {k:3,re:/^l$|^h$/},{k:4,re:/^w$/}];
 function _hdrKey(h){return String(h==null?'':h).toLowerCase().replace(/\(\s*mm\s*\)/g,'').replace(/(^|[^a-z])mm(?![a-z])/g,'$1').replace(/[^a-z]/g,'');}  // drop "mm" as a unit only — "comment" keeps its mm
 const PANEL_NAMES=['Group (cabinet/area)','Part','Material SKU','Length (mm)','Width (mm)','Thickness (mm)','Qty',
-  'Edge Band','Edge Material','Grain (L/W)','Services','Remarks'];
+  'Edge Band','Edge Material','Grain (L/W/N)','Services','Remarks'];
 /* data = the rows under the heading. Where two columns carry the same heading
    (MARGARITA has LENGTH twice, the first empty), the one with numbers wins. */
 function panelColMap(hdr,data){
@@ -2955,6 +3129,10 @@ async function resolveImported(quiet){
 
 /* ---------- preview ---------- */
 function goPreview(){
+  if(!collectPanels().length&&!collectHpl().length){toast('Add at least one complete line (length, width and qty).');return;}
+  grainQuestion(showPreview);
+}
+function showPreview(){
   const panels=collectPanels(),hpl=collectHpl(),hw=collectHw();
   if(!panels.length&&!hpl.length){toast('Add at least one complete line (length, width and qty).');return;}
   const g=id=>{const e=document.getElementById(id);return (e&&e.value)||'—';};
@@ -2983,7 +3161,7 @@ function goPreview(){
         rows.map((r,i)=>'<tr><td class="mono">'+(i+1)+'</td><td>'+dash(r.part)+'</td><td>'+dash(r.mat)+
           '</td><td class="mono">'+dash(r.th)+'</td><td class="mono">'+r.qty+'</td><td class="mono">'+r.W+
           '</td><td class="mono">'+r.L+'</td><td class="mono">'+dash(r.ebt)+'</td><td>'+dash(r.emat)+
-          '</td><td class="mono">'+r.grain+(r.grainFlipped?' \u21ba':'')+
+          '</td><td class="mono">'+(r.grainEff||r.grain||'')+(r.grain&&r.grainEff?' \u21ba':'')+
           '</td><td>'+dash(r.svcs.join(', '))+'</td><td class="mono">'+r.area.toFixed(3)+'</td><td>'+dash(r.remarks)+'</td></tr>').join('')+
         '</tbody></table></div>';
     });
@@ -2998,6 +3176,8 @@ function goPreview(){
   const flagged=panels.filter(p=>p.matCustom).length;
   if(flagged)html+='<div class="cl-legend" style="margin-top:0"><b>'+flagged+' material'+(flagged>1?'s':'')+
     ' not matched to our catalogue.</b> That is fine — our team will confirm them with you before quoting.</div>';
+  const big=[].filter.call(document.querySelectorAll('#grpWrap tbody tr'),tr=>rowFitIssue(tr)).length;
+  if(big)html+='<div class="cl-legend" style="margin-top:0"><b>'+big+' panel'+(big>1?'s do':' does')+' not fit the board size chosen.</b> You can go back and fix it, or send it as is and we will call you about it.</div>';
   document.getElementById('pvSections').innerHTML=html;
   let pieces=0,area=0;panels.forEach(r=>{pieces+=r.qty;area+=r.area;});
   hpl.forEach(r=>{area+=r.area;});
@@ -3016,6 +3196,7 @@ fillLists();addGroup();addRow('tbp1',8);addHw(3);syncCutlist();recalc();
    client finds their details already filled and their draft offered back. */
 _fillSegmentOptions();
 initClientAuth();
+loadKnownGrain();
 
 /* ===== SERVICE FORM ===== */
 function fakeUpload(el){el.querySelector('.ttl').textContent='site-plan.pdf · attached ✓';el.style.borderColor='var(--accent)';el.style.color='var(--wood)';}
@@ -3454,7 +3635,7 @@ function collectCutlist(){
     totals:{pieces:panels.reduce((n,p)=>n+(+p.qty||0),0), rows:panels.length,
       materials:[...new Set(panels.map(p=>p.mat).filter(Boolean))].length,
       hpl:hpl.length, hardware:hw.length,
-      area:+panels.reduce((a,p)=>a+(p.area||0),0).toFixed(3)}};
+      area:+panels.reduce((a,p)=>a+(p.area||0),0).toFixed(3),grainSaid:grainSaid()}};
 }
 
 /* The inverse of collectPanels: rebuild the grid from a saved payload. Used by
@@ -3463,6 +3644,16 @@ function collectCutlist(){
 function loadCutListIntoForm(cl){
   if(!cl||!cl.panels) return;
   document.getElementById('grpWrap').innerHTML=''; cabN=0;
+  setGrain(['L','W','N'].indexOf(cl.grain)>=0?cl.grain:'L');
+  const said=(cl.totals&&cl.totals.grainSaid)||{};
+  for(const k in said) if(!_GRAIN_ANS[k]) _GRAIN_ANS[k]={g:said[k].g,label:said[k].label,said:true};
+  // HPL first: the rows below name their laminated board by it.
+  document.getElementById('tbhpl').innerHTML='';
+  (cl.hpl||[]).forEach(h=>{ addHpl(1); const tr=document.querySelector('#tbhpl tr:last-child'), v=(q,x)=>{tr.querySelector(q).value=x==null?'':x;};
+    v('.hsub',h.sub); v('.hfin',h.fin); v('.hfin2',h.fin2||''); v('.hfaces',h.faces==='2F'?'2F':'1F'); v('.L',+h.L||''); v('.W',+h.W||''); v('.qty',+h.qty||'');
+    tr.querySelector('.hcut').checked=!!h.cut; tr.querySelector('.hcsH').checked=!!h.csHpl; tr.querySelector('.hcsB').checked=!!h.csBoard; hplRow(tr.querySelector('.hfaces')); });
+  if((cl.hpl||[]).length){ document.getElementById('mt-hpl').classList.add('active'); document.getElementById('hplCard').style.display=''; }
+  rebuildHplBuilds();
   const groups={};
   cl.panels.forEach(p=>{ const g=(p.group||'Cabinet 1').toString(); (groups[g]=groups[g]||[]).push(p); });
   Object.keys(groups).forEach(g=>{
