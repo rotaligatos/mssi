@@ -1968,14 +1968,14 @@ const EBT=['','1L','2L','1S','2S','1L 1S','2L 1S','1L 2S','4S'];
 /* The real services, named exactly as ModCraft prices them, so a chip arrives as
    an exact key instead of a word an estimator has to interpret. "Boring" alone
    was four words covering seven different rates; "Grooving" was one word
-   covering four. Spellings are the catalogue's own, typo included
-   ("Routeriing"), because matching matters more than tidiness here. */
+   covering four. Spellings are the catalogue's own (the
+   double space too), because matching matters more than tidiness here. */
 const SERVICES=[
-  'Boring 5mm (Pegs)','Boring 8mm (Glider)','Boring 15mm, 10mm, 8mm dia (Minifix)',
+  'Boring 5mm (Pegs)','Boring 8 - 9mm  (Glider)','Boring 15mm, 10mm, 8mm dia (Minifix)',
   'Boring 35mm (Hinges)','Boring 35mm (Grommet)','Boring 59mm (Grommet)','Boring (Drawer lock)',
   'Grooving (3mm width melamine)','Grooving (3mm width compact lam)','Router Grooving',
   'Sliding Door Grooving','Handgrab Groove','Flush Handle Groove',
-  'Routered Handgrab / Finger handgrab','Routeriing (Special Cut)',
+  'Routered Handgrab / Finger handgrab','Routering (Special Cut)',
   'Manual Edgebanding EVA','Manual Edgebanding EVA Transparent'];
 /* Splits a Services cell into individual services WITHOUT shredding a service
    whose own name contains a comma. "Boring 15mm, 10mm, 8mm dia (Minifix)" is a
@@ -1986,8 +1986,10 @@ const SERVICES=[
    Known names are matched first, longest first so a shorter name that is a
    prefix of a longer one cannot win, and only what is left over is split on the
    ordinary separators. */
+/* Names changed in the price list. Older downloaded templates and saved lists still carry the old ones. */
+function svcNow(s){ return String(s==null?'':s).replace(/Routeriing \(Special Cut\)/gi,'Routering (Special Cut)').replace(/Boring 8(mm| - 9mm)\s+\(Glider\)/gi,'Boring 8 - 9mm  (Glider)'); }
 function splitServices(cell){
-  var text=String(cell==null?'':cell).trim();
+  var text=svcNow(cell).trim();
   if(!text) return [];
   var out=[], guard=0;
   var known=SERVICES.slice().sort(function(a,b){ return b.length-a.length; });
@@ -2015,7 +2017,7 @@ function splitServices(cell){
 }
 /* What the number on the chip counts. */
 const SERVICE_QTY_LABEL={
-  'Boring 5mm (Pegs)':'holes','Boring 8mm (Glider)':'holes',
+  'Boring 5mm (Pegs)':'holes','Boring 8 - 9mm  (Glider)':'holes',
   'Boring 15mm, 10mm, 8mm dia (Minifix)':'holes','Boring 35mm (Hinges)':'holes',
   'Boring 35mm (Grommet)':'holes','Boring 59mm (Grommet)':'holes','Boring (Drawer lock)':'holes',
   'Flush Handle Groove':'pcs','Routered Handgrab / Finger handgrab':'pcs'};
@@ -2027,7 +2029,7 @@ const SERVICE_QTY_LABEL={
    "Boring 59mm (Grommet)" as /lm, which Rommel confirms is a data error — it is
    treated as per hole here, and the catalogue needs correcting at source. */
 const SERVICE_UOM={
-  'Boring 5mm (Pegs)':'qty','Boring 8mm (Glider)':'qty',
+  'Boring 5mm (Pegs)':'qty','Boring 8 - 9mm  (Glider)':'qty',
   'Boring 15mm, 10mm, 8mm dia (Minifix)':'qty','Boring 35mm (Hinges)':'qty',
   'Boring 35mm (Grommet)':'qty','Boring 59mm (Grommet)':'qty','Boring (Drawer lock)':'qty',
   'Grooving (3mm width melamine)':'lm','Grooving (3mm width compact lam)':'lm',
@@ -2035,7 +2037,7 @@ const SERVICE_UOM={
   'Flush Handle Groove':'qty','Routered Handgrab / Finger handgrab':'qty',
   // A special cut is the part the panel saw cannot do (notches, curves, inside cuts): its run is
   // measured in mm, not "along L / W" (aligned with ModCraft, 2026-10-17).
-  'Routeriing (Special Cut)':'lm-manual',
+  'Routering (Special Cut)':'lm-manual',
   'Manual Edgebanding EVA':'lm-manual','Manual Edgebanding EVA Transparent':'lm-manual',
   'HPL Lamination':'sqm'};
 
@@ -2392,6 +2394,7 @@ function onEbt(sel){const e=sel.closest('tr').querySelector('.emat');
   e.disabled=(sel.value==='');if(e.disabled){e.value='';e.classList.remove('custom');}
   ensureManualEb(sel.closest('tr'));}
 function mkChip(name,dir){
+  name=svcNow(name);
   const chip=document.createElement('span');
   chip.className='svc-chip'+(SERVICES.indexOf(name)<0?' custom':'');
   chip.appendChild(document.createTextNode(name+' '));
