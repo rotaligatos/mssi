@@ -2203,12 +2203,15 @@ function rowFitIssue(tr){
   if(!L||!W||!mat.trim()) return '';
   const k=rowGrainKind(mat), named=_prodSizeFromName(k.board), b=named||{w:1220,h:2440,label:'4x8'}, kerf=3;
   const dim=(x,a)=>x===a||x+kerf<=a, on=(l,w)=>dim(l,b.h)&&dim(w,b.w);
-  if(on(L,W)) return '';
   const own=tr.querySelector('.grain').dataset.g||'', eff=own||GRAIN, free=eff==='N'||(!own&&k.g==='plain');
+  // Grain along the width: the piece lies turned, its width along the board's long side.
+  const gw=!free&&eff==='W'&&L!==W;
+  if(gw?on(W,L):on(L,W)) return '';
   const bd=b.label+' board ('+b.w+' × '+b.h+' mm)';
-  if(on(W,L)) return free?'':'This piece only fits the '+bd+' if it is turned, and its grain is set along the '+(eff==='W'?'width':'length')+'. Swap Width and Length if they were typed the wrong way round, or change the Grain.';
+  if(gw&&on(L,W)) return 'The grain is set along the width, so the width has to lie along the '+b.h+' mm side of the '+bd+', and the length '+L+' does not fit across it. Set the Grain to L if the grain runs along the '+L+', or split the piece.';
+  if(!gw&&on(W,L)) return free?'':'This piece only fits the '+bd+' if it is turned, and its grain is set along the length. Swap Width and Length if they were typed the wrong way round, or change the Grain.';
   const p=(n,x,a)=>dim(x,a)?'':n+' '+x+(x>a?' is '+(x-a)+' mm over the '+a+' side':' leaves no room for the '+kerf+' mm saw cut (use '+a+' or '+(a-kerf)+' or less)');
-  return 'Too big for the '+bd+': '+[p('Length',L,b.h),p('Width',W,b.w)].filter(Boolean).join('; ')+'. Choose a bigger board, or split the piece.'+(named?'':' (The material does not say its size, so 4x8 is assumed.)');
+  return 'Too big for the '+bd+': '+(gw?[p('Length',L,b.w),p('Width',W,b.h)]:[p('Length',L,b.h),p('Width',W,b.w)]).filter(Boolean).join('; ')+'. Choose a bigger board, or split the piece.'+(named?'':' (The material does not say its size, so 4x8 is assumed.)');
 }
 function markFit(tr){
   const why=rowFitIssue(tr);
