@@ -887,6 +887,17 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
 .svc-dir{background:rgba(31,38,33,.5);border:1px solid rgba(227,192,138,.3);color:var(--accent);
   border-radius:2px;font-family:var(--sans);font-size:.66rem;padding:.02rem .1rem;margin:0 .1rem;width:auto}
 .svc-mm{width:50px;text-align:right}
+.svc-chip[data-sc]{display:inline-block;max-width:290px;line-height:1.9}
+.sc-row{white-space:nowrap}
+.cl-tbl .svc-chip input.sc-in{width:auto;padding:0 .2rem;height:1.3rem;font-size:.7rem;text-align:right;box-sizing:border-box}
+.cl-tbl .svc-chip select.sc-add{width:auto;padding:0 .2rem;height:1.35rem;font-size:.7rem}
+.sc-rm,.sc-ref{background:none;border:none;color:var(--accent);cursor:pointer;padding:0 .2rem}
+.sc-pic svg{margin-top:.2rem}.sc-info{font-size:.7rem}.sc-warn{color:#f0997b;font-weight:600}
+.sc-ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;display:flex;align-items:center;justify-content:center;padding:1rem}
+.sc-card{background:#fff;color:#1f2621;max-width:740px;width:100%;border-radius:8px;padding:1.2rem 1.4rem;position:relative;font-size:.85rem;line-height:1.5}
+.sc-card h4{margin:0 0 .6rem}.sc-card table{width:100%;border-collapse:collapse;margin-top:.5rem}
+.sc-card td{border-top:1px solid #ddd;padding:.25rem .3rem}
+.sc-x{position:absolute;top:.5rem;right:.8rem;background:none;border:none;font-size:1.4rem;cursor:pointer}
 /* segmented toggle */
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .seg button{background:transparent;border:none;color:var(--muted);font-family:var(--sans);
@@ -1160,7 +1171,7 @@ footer{background:var(--inv-bg);color:var(--inv-text);padding:4.5rem 0 2rem;tran
             <b>Edge band</b> &mdash; which edges get banding, blank if none: <code>1L</code> one long &middot; <code>2L</code> both long &middot; <code>1S</code> one short &middot; <code>1L 1S</code> one long + one short &middot; <code>4S</code> all round. Long/short follows the piece, whichever way you set it up.<br>
             <b>Edge material</b> &mdash; the tape or strip; same catalogue as the boards.<br>
             <b>Grain</b> &mdash; which way the woodgrain runs on that piece. Set the job default above; click a row’s button to change just that piece (<b>N</b> = no grain, may be turned). Plain colours are turned to save boards unless you set a direction on the row; anything with a grain or pattern keeps its direction.<br>
-            <b>Additional services</b> &mdash; grooving, boring, routing, HPL lamination. Per-metre services ask which edge they run along; curved work uses <b>Manual Edgebanding</b> with a mm run. A <b>special cut</b> (notch, curve, inside cut) takes the mm the saw cannot do in one straight pass; if that panel is edge banded, it is banded by hand &mdash; give its banded length along the real outline as Manual Edgebanding.
+            <b>Additional services</b> &mdash; grooving, boring, routing, HPL lamination. Per-metre services ask which edge they run along; curved work uses <b>Manual Edgebanding</b> with a mm run. A <b>special cut</b> asks what is cut on one panel &mdash; rounded corners, a notch, an opening, or another shape (click &#9432; for pictures) &mdash; and we work out the length; if that panel is edge banded, it is banded by hand &mdash; give its banded length along the real outline as Manual Edgebanding.
           </div>
         </div>
 
@@ -2037,7 +2048,9 @@ const SERVICE_UOM={
   'Flush Handle Groove':'qty','Routered Handgrab / Finger handgrab':'qty',
   // A special cut is the part the panel saw cannot do (notches, curves, inside cuts): its run is
   // measured in mm, not "along L / W" (aligned with ModCraft, 2026-10-17).
-  'Routering (Special Cut)':'lm-manual',
+  // Special cut (2026-12-19, aligned with ModCraft): what the router cuts on ONE panel — rounded
+  // corners, notches, an opening, another shape. ModCraft computes the metres from it.
+  'Routering (Special Cut)':'sc',
   'Manual Edgebanding EVA':'lm-manual','Manual Edgebanding EVA Transparent':'lm-manual',
   'HPL Lamination':'sqm'};
 
@@ -2068,6 +2081,7 @@ function hplLabel(tr){
   const f2=hplFin2(tr);
   return hplShort(fin)+(f2?' / '+hplShort(f2):'')+' on '+hplShort(sub)+' · '+tr.querySelector('.hfaces').value;
 }
+function _isMinChargeName(n){ return /min(imum)?\s*charge/i.test(String(n||'')); }
 /* >>> MODCRAFT SHARED — copied by tools/sync_from_modcraft.js, do not edit here */
 function hplTitle(s){
   s=s.replace(/\(\s*[,\s]*\)/g,' ').replace(/\s+/g,' ').replace(/^[\s,\/-]+|[\s,\/-]+$/g,'');
@@ -2169,6 +2183,143 @@ function _isPlainHpl(c){
   if(!c.hplName&&_isGrainedMaterial([c.texture,c.textureB].join(' '))) return false;
   if(+c.faces===2) return true;
   return _isPlainBoard([c.boardText||c.catalogName,c.outsourceName].filter(Boolean).join(' ')||c.material);
+}
+var SC_RE=/\s+\u00d7\s+([^\u00d7]*?)\s*cut\s*\/\s*pc\s*$/i;
+var SC_KINDS={
+  R:{name:'Rounded corners',short:'rounded corners',a:'R',b:'',how:'Radius and how many corners',path:'the curve of each corner (R \u00d7 1.57)'},
+  C:{name:'Notch at a corner',short:'corner notches',a:'Width',b:'Depth',how:'Width \u00d7 depth, how many',path:'width + depth'},
+  E:{name:'Notch along an edge',short:'edge notches',a:'Width',b:'Depth',how:'Width \u00d7 depth, how many',path:'depth + width + depth'},
+  O:{name:'Opening inside the panel',short:'openings',a:'Width',b:'Height',how:'Width \u00d7 height, how many',path:'the full outline of the opening'},
+  X:{name:'Other shape',short:'other cut',a:'m',b:'',how:'Metres for ONE piece, from the drawing',path:'the length from the drawing'}
+};
+var SC_HELP='Describe what the router cuts on ONE piece. The panel saw already cuts the overall rectangle (normal cutting); special cut is only what it cannot do. '
+  +'Rounded corners: radius and how many corners. Notch at a corner and notch along an edge: width and depth. Opening inside the panel (a sink cut-out): width and height. '
+  +'Anything else: Other shape, with the metres from the drawing. A piece can have several. The app adds them up and multiplies by the quantity.';
+function _isScName(n){ return /special\s*cut|irregular/i.test(n||'')&&!_isMinChargeName(n); }
+function _scBase(s){ return String(s||'').replace(SC_RE,'').replace(/\s*[x\u00d7]\s*[\d.]+\s*lm\s*$/i,'').trim(); }
+function _scItemMm(it){
+  if(it.k==='X') return it.a>0?it.a*1000:null;
+  if(!(it.n>0)) return null;
+  if(it.k==='R') return it.a>0?it.a*Math.PI/2:null;
+  if(!(it.a>0&&it.b>0)) return null;
+  return it.k==='C'?it.a+it.b:it.k==='E'?it.a+2*it.b:2*(it.a+it.b);
+}
+function _scItemWhy(it){
+  var k=SC_KINDS[it.k];
+  if(it.k==='X') return 'type the metres of the other cut';
+  if(it.k==='R') return it.a>0?'how many corners are R'+it.a+'?':'type the radius (R) of the corners';
+  if(!(it.a>0&&it.b>0)) return 'type the '+k.a.toLowerCase()+' and '+k.b.toLowerCase()+' of the '+k.short;
+  return 'how many '+k.short+' on one piece?';
+}
+function _scParse(s){
+  var t=String(s||''), m=t.match(SC_RE); if(!m||!_isScName(t)) return null;
+  var r={base:_scBase(t),items:[],lm:0,why:''};
+  m[1].split('+').forEach(function(tk){
+    tk=tk.trim(); if(!tk) return;
+    var c=tk.match(/^([RCEO])([\d.]*)(?:x([\d.]*))?\((\d*)\)$/i), x=tk.match(/^X?([\d.]*)$/i);
+    if(c) r.items.push({k:c[1].toUpperCase(),a:+c[2]||0,b:+c[3]||0,n:+c[4]||0});
+    else if(x) r.items.push({k:'X',a:+x[1]||0,b:0,n:1});
+  });
+  var mm=0;
+  r.items.forEach(function(it){ var v=_scItemMm(it); if(v===null){ if(!r.why) r.why=_scItemWhy(it); } else mm+=it.k==='X'?v:v*it.n; });
+  r.lm=Math.round(mm)/1000;
+  if(!r.items.length) r.why='add what is cut on one piece';
+  return r;
+}
+function _scText(items){
+  return ' \u00d7 '+(items||[]).map(function(it){
+    if(it.k==='X') return 'X'+(it.a||'');
+    return it.k+(it.a||'')+(it.k==='R'?'':'x'+(it.b||''))+'('+(it.n||'')+')';
+  }).join('+')+' cut/pc';
+}
+function _scDesc(r){
+  return (r&&r.items||[]).map(function(it){
+    if(it.k==='R') return 'rounded corners R'+it.a+' \u00d7'+it.n;
+    if(it.k==='C') return 'corner notch '+it.a+' \u00d7 '+it.b+(it.n>1?' \u00d7'+it.n:'');
+    if(it.k==='E') return 'edge notch '+it.a+' \u00d7 '+it.b+(it.n>1?' \u00d7'+it.n:'');
+    if(it.k==='O') return 'opening '+it.a+' \u00d7 '+it.b+(it.n>1?' \u00d7'+it.n:'');
+    return 'other shape '+it.a+' m';
+  }).join(' + ');
+}
+function _scCheck(r,L,W){
+  if(!r) return '';
+  var big=Math.max(+L||0,+W||0), small=Math.min(+L||0,+W||0), corners=0, it;
+  for(var i=0;i<r.items.length;i++){
+    it=r.items[i];
+    if(it.k==='R'||it.k==='C') corners+=it.n||0;
+    if(it.k==='R'&&small>0&&it.a>small/2) return 'R'+it.a+' is bigger than half of this piece \u2014 check the radius';
+    if((it.k==='C'||it.k==='E')&&small>0&&(it.b>=small||it.a>=big)) return 'the '+SC_KINDS[it.k].short+' are bigger than the piece \u2014 check the sizes';
+    if(it.k==='O'&&small>0&&(Math.min(it.a,it.b)>=small||Math.max(it.a,it.b)>=big)) return 'the opening is as big as the piece \u2014 check its size';
+    if(it.k==='X'&&big>0&&it.a>2*(+L+ +W)/1000*1.5) return it.a+' m is longer than the outline of one piece \u2014 type the cut of ONE piece';
+  }
+  if(corners>4) return corners+' corners are rounded or notched, but a piece has 4';
+  return '';
+}
+function _scTypedLow(lm,q){
+  q=Math.max(1,+q||1);
+  return q>1&&lm>0&&lm/q<0.1?'only '+lm+' lm for '+q+' pieces ('+Math.round(lm/q*1000)+' mm each) \u2014 describe the cut of ONE piece instead':'';
+}
+function _scPieceSvg(L,W,r,o){
+  o=o||{}; L=+L||0; W=+W||0; if(!(L>0&&W>0)||!r) return '';
+  var w=Math.max(L,W), h=Math.min(L,W), maxW=o.w||160, maxH=o.h||90, s=Math.min(maxW/w,maxH/h), pw=w*s, ph=h*s, pad=6;
+  var fill=o.print?'#eef0f3':'var(--bg,#eef0f3)', line=o.print?'#555':'var(--text2,#555)', red='#D85A30';
+  var lim=function(v,m){ return Math.max(1.5,Math.min(v*s,m)); }, f=function(v){ return Math.round(v*10)/10; };
+  var corner=[null,null,null,null], ci=0, edges=[], holes=[], other=0;
+  r.items.forEach(function(it){
+    if(it.k==='R'||it.k==='C'){ for(var n=0;n<(it.n||0)&&ci<4;n++) corner[ci++]=it; }
+    else if(it.k==='E'){ for(var m=0;m<Math.min(it.n||0,4);m++) edges.push(it); }
+    else if(it.k==='O'){ for(var q=0;q<Math.min(it.n||0,3);q++) holes.push(it); }
+    else other+=it.a||0;
+  });
+  var cs=function(it){ return it.k==='R'?{r:Math.min(Math.max(6,lim(it.a||0,Math.min(pw,ph)/2)),Math.min(pw,ph)/2.5)}:{a:lim(it.a||0,pw/2.2),b:lim(it.b||0,ph/2.2)}; };
+  var d='', red_d='', P=function(x,y){ return f(x+pad)+' '+f(y+pad); };
+  // top-left
+  var c0=corner[0]&&cs(corner[0]), c1=corner[1]&&cs(corner[1]), c2=corner[2]&&cs(corner[2]), c3=corner[3]&&cs(corner[3]);
+  if(c0&&c0.r){ d+='M'+P(0,c0.r)+' A'+f(c0.r)+' '+f(c0.r)+' 0 0 1 '+P(c0.r,0); red_d+='M'+P(0,c0.r)+' A'+f(c0.r)+' '+f(c0.r)+' 0 0 1 '+P(c0.r,0); }
+  else if(c0){ d+='M'+P(0,c0.b)+' L'+P(c0.a,c0.b)+' L'+P(c0.a,0); red_d+='M'+P(0,c0.b)+' L'+P(c0.a,c0.b)+' L'+P(c0.a,0); }
+  else d+='M'+P(0,0);
+  // notches along the top edge
+  edges.forEach(function(it,k){
+    var a=lim(it.a||0,pw/(edges.length+1)/1.4), b=lim(it.b||0,ph/2.2), cx=pw*(k+1)/(edges.length+1);
+    var seg=' L'+P(cx-a/2,0)+' L'+P(cx-a/2,b)+' L'+P(cx+a/2,b)+' L'+P(cx+a/2,0);
+    d+=seg; red_d+=' M'+P(cx-a/2,0)+seg.replace(/^ L[^L]*/,'');
+  });
+  // top-right
+  if(c1&&c1.r){ d+=' L'+P(pw-c1.r,0)+' A'+f(c1.r)+' '+f(c1.r)+' 0 0 1 '+P(pw,c1.r); red_d+=' M'+P(pw-c1.r,0)+' A'+f(c1.r)+' '+f(c1.r)+' 0 0 1 '+P(pw,c1.r); }
+  else if(c1){ d+=' L'+P(pw-c1.a,0)+' L'+P(pw-c1.a,c1.b)+' L'+P(pw,c1.b); red_d+=' M'+P(pw-c1.a,0)+' L'+P(pw-c1.a,c1.b)+' L'+P(pw,c1.b); }
+  else d+=' L'+P(pw,0);
+  // bottom-right
+  if(c2&&c2.r){ d+=' L'+P(pw,ph-c2.r)+' A'+f(c2.r)+' '+f(c2.r)+' 0 0 1 '+P(pw-c2.r,ph); red_d+=' M'+P(pw,ph-c2.r)+' A'+f(c2.r)+' '+f(c2.r)+' 0 0 1 '+P(pw-c2.r,ph); }
+  else if(c2){ d+=' L'+P(pw,ph-c2.b)+' L'+P(pw-c2.a,ph-c2.b)+' L'+P(pw-c2.a,ph); red_d+=' M'+P(pw,ph-c2.b)+' L'+P(pw-c2.a,ph-c2.b)+' L'+P(pw-c2.a,ph); }
+  else d+=' L'+P(pw,ph);
+  // bottom-left
+  if(c3&&c3.r){ d+=' L'+P(c3.r,ph)+' A'+f(c3.r)+' '+f(c3.r)+' 0 0 1 '+P(0,ph-c3.r); red_d+=' M'+P(c3.r,ph)+' A'+f(c3.r)+' '+f(c3.r)+' 0 0 1 '+P(0,ph-c3.r); }
+  else if(c3){ d+=' L'+P(c3.a,ph)+' L'+P(c3.a,ph-c3.b)+' L'+P(0,ph-c3.b); red_d+=' M'+P(c3.a,ph)+' L'+P(c3.a,ph-c3.b)+' L'+P(0,ph-c3.b); }
+  else d+=' L'+P(0,ph);
+  d+=' Z';
+  var holesSvg=holes.map(function(it,k){
+    var a=lim(it.a||0,pw/(holes.length+1)/1.3), b=lim(it.b||0,ph/1.8), cx=pw*(k+1)/(holes.length+1);
+    return '<rect x="'+f(cx-a/2+pad)+'" y="'+f(ph/2-b/2+pad)+'" width="'+f(a)+'" height="'+f(b)+'" fill="none" stroke="'+red+'" stroke-width="2"/>';
+  }).join('');
+  var tw=f(pw+2*pad), th=f(ph+2*pad);
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+tw+'" height="'+th+'" viewBox="0 0 '+tw+' '+th+'" style="display:block">'
+    +'<path d="'+d+'" fill="'+fill+'" stroke="'+line+'" stroke-width="0.8"/>'
+    +(red_d?'<path d="'+red_d+'" fill="none" stroke="'+red+'" stroke-width="2"/>':'')+holesSvg+'</svg>';
+  return svg+(other>0?'<div style="font-size:10px;color:'+(o.print?'#555':'var(--text2)')+'">+ other shape '+other+' m (see drawing)</div>':'');
+}
+function _scRefSvg(){
+  var red='#D85A30', pan=function(d){ return '<path d="'+d+'" fill="var(--bg,#eef0f3)" stroke="var(--text2,#555)" stroke-width="0.8"/>'; };
+  var cut=function(d){ return '<path d="'+d+'" fill="none" stroke="'+red+'" stroke-width="3"/>'; };
+  var lbl=function(x,t,s){ return '<text x="'+x+'" y="128" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">'+t+'</text><text x="'+x+'" y="145" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">'+s+'</text>'; };
+  return '<svg viewBox="0 0 680 160" width="100%" style="max-width:680px;color:var(--text)" role="img" aria-label="Five kinds of special cut">'
+    +pan('M20 30 H104 A14 14 0 0 1 118 44 V96 A14 14 0 0 1 104 110 H20 A14 14 0 0 1 6 96 V44 A14 14 0 0 1 20 30 Z')
+    +cut('M6 44 A14 14 0 0 1 20 30 M104 30 A14 14 0 0 1 118 44 M118 96 A14 14 0 0 1 104 110 M20 110 A14 14 0 0 1 6 96')
+    +lbl(62,'Rounded corners','R25 \u00d7 4 corners')
+    +pan('M146 30 H226 V60 H258 V110 H146 Z')+cut('M226 30 V60 H258')+lbl(202,'Corner notch','width \u00d7 depth')
+    +pan('M286 30 H326 V54 H366 V30 H398 V110 H286 Z')+cut('M326 30 V54 H366 V30')+lbl(342,'Edge notch','width \u00d7 depth')
+    +pan('M426 30 H538 V110 H426 Z')+'<rect x="458" y="52" width="48" height="36" fill="none" stroke="'+red+'" stroke-width="3"/>'+lbl(482,'Opening','width \u00d7 height')
+    +pan('M566 56 Q620 18 674 56 V110 H566 Z')+cut('M566 56 Q620 18 674 56')+lbl(620,'Other shape','metres from drawing')
+    +'</svg>';
 }
 /* <<< MODCRAFT SHARED */
 /* Colours whose grain is known beyond the rules above: what MSSI staff answered in ModCraft (read once,
@@ -2398,6 +2549,12 @@ function onEbt(sel){const e=sel.closest('tr').querySelector('.emat');
   ensureManualEb(sel.closest('tr'));}
 function mkChip(name,dir){
   name=svcNow(name);
+  let scItems=null;
+  if(_isScName(name)){
+    const p=_scParse(name), old=String(name).match(/\s*\((\d+(?:\.\d+)?)\s*mm\)\s*$/i);
+    scItems=p?p.items:old?[{k:'X',a:+old[1]/1000,b:0,n:1}]:[];
+    name=_scBase(name).replace(/\s*\((\d+(?:\.\d+)?)\s*mm\)\s*$/i,'');
+  }
   const chip=document.createElement('span');
   chip.className='svc-chip'+(SERVICES.indexOf(name)<0?' custom':'');
   chip.appendChild(document.createTextNode(name+' '));
@@ -2419,10 +2576,67 @@ function mkChip(name,dir){
     chip.appendChild(i);
     chip.appendChild(document.createTextNode(' '+(SERVICE_QTY_LABEL[name]||'')+' '));}
   const b=document.createElement('button');b.textContent='×';b.onclick=()=>chip.remove();
-  chip.appendChild(b);return chip;
+  chip.appendChild(b);if(scItems)scChip(chip,scItems);return chip;
 }
+/* SPECIAL CUT — the client describes what the router cuts on ONE panel; the chip is sent as
+   "Routering (Special Cut) × R25(4)+C100x50(1) cut/pc", which ModCraft reads with the same rules
+   (copied above from ModCraft). The panel is drawn with its cuts in red. */
+const scEsc=s=>String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+function scChip(chip,items){
+  chip.dataset.sc='1';chip._sc=items||[];
+  const box=document.createElement('div');box.className='sc-box';chip.appendChild(box);
+  scDraw(chip);
+}
+function scDraw(chip){
+  const box=chip.querySelector('.sc-box'), items=chip._sc;
+  let h='';
+  items.forEach((it,x)=>{
+    const inp=(f,w,ph,t)=>'<input type="number" min="0" step="any" class="svc-dir sc-in" style="width:'+w+'px" placeholder="'+ph+'" title="'+scEsc(t)+'" value="'+(it[f]>0?it[f]:'')+'" data-x="'+x+'" data-f="'+f+'">';
+    h+='<div class="sc-row">';
+    if(it.k==='R') h+='Rounded R '+inp('a',40,'mm','Corner radius in mm (R25 = 25)')+' × '+inp('n',30,'?','How many corners of ONE panel')+' corners';
+    else if(it.k==='X') h+='Other shape '+inp('a',46,'m','Metres the router cuts on ONE panel, from your drawing')+' m';
+    else h+={C:'Notch (corner)',E:'Notch (edge)',O:'Opening'}[it.k]+' '+inp('a',46,'mm',SC_KINDS[it.k].a+' in mm')+' × '+inp('b',46,'mm',SC_KINDS[it.k].b+' in mm')+' mm × '+inp('n',30,'?','How many on ONE panel');
+    h+=' <button type="button" class="sc-rm" data-x="'+x+'" title="Remove this cut">×</button></div>';
+  });
+  h+='<div class="sc-row"><select class="svc-dir sc-add"><option value="">+ Add what is cut…</option>'
+    +['R','C','E','O','X'].map(k=>'<option value="'+k+'">'+SC_KINDS[k].name+'</option>').join('')
+    +'</select> <button type="button" class="sc-ref" title="See the kinds of special cut">ⓘ</button></div>'
+    +'<div class="sc-pic"></div><div class="sc-info"></div>';
+  box.innerHTML=h;
+  box.querySelectorAll('.sc-in').forEach(i=>i.oninput=()=>{
+    const it=chip._sc[+i.dataset.x],f=i.dataset.f;
+    it[f]=f==='n'?(parseInt(i.value,10)||0):(parseFloat(i.value)||0);scInfo(chip);});
+  box.querySelectorAll('.sc-rm').forEach(b=>b.onclick=()=>{chip._sc.splice(+b.dataset.x,1);scDraw(chip);});
+  box.querySelector('.sc-add').onchange=e=>{const k=e.target.value;if(!SC_KINDS[k])return;
+    chip._sc.push({k:k,a:0,b:0,n:k==='R'?0:1});scDraw(chip);};
+  box.querySelector('.sc-ref').onclick=scShowRef;
+  scInfo(chip);
+}
+function scChipText(chip){return chip.firstChild.textContent.trim()+_scText(chip._sc||[]);}
+function scInfo(chip){
+  const tr=chip.closest('tr');if(!tr)return;
+  const L=+tr.querySelector('.L').value||0,W=+tr.querySelector('.W').value||0,q=+tr.querySelector('.qty').value||1;
+  const r=_scParse(scChipText(chip)),info=chip.querySelector('.sc-info'),pic=chip.querySelector('.sc-pic');
+  if(!info)return;
+  pic.innerHTML=r&&L&&W?_scPieceSvg(L,W,r,{print:true,w:150,h:70}):'';
+  if(!r||r.why){info.innerHTML='<span class="sc-warn">'+scEsc(r?r.why.replace(/piece/g,'panel'):'add what is cut on one panel')+'</span>';return;}
+  const bad=_scCheck(r,L,W);
+  info.innerHTML=(bad?'<span class="sc-warn">'+scEsc(bad.replace(/piece/g,'panel'))+'</span> ':'')
+    +'= <b>'+r.lm+' m</b> a panel, <b>'+(Math.round(r.lm*q*1000)/1000)+' m</b> for '+q;
+}
+function scShowRef(){
+  let ov=document.getElementById('sc-ref');
+  if(!ov){ov=document.createElement('div');ov.id='sc-ref';ov.className='sc-ov';document.body.appendChild(ov);
+    ov.onclick=e=>{if(e.target===ov)ov.remove();};}
+  ov.innerHTML='<div class="sc-card"><button type="button" class="sc-x" onclick="document.getElementById(\'sc-ref\').remove()">×</button>'
+    +'<h4>Special cut — what is cut</h4>'+_scRefSvg().replace('color:var(--text)','color:#1f2621')
+    +'<p>The red line is what the router cuts. '+scEsc(SC_HELP.replace(/the app/gi,'we'))+'</p>'
+    +'<table>'+['R','C','E','O','X'].map(k=>'<tr><td><b>'+SC_KINDS[k].name+'</b></td><td>'+SC_KINDS[k].how+'</td></tr>').join('')+'</table></div>';
+}
+// What the review shows for a service: a special cut in words, not its code.
+function svcShow(s){const p=_scParse(s);return p?_scBase(s)+': '+(_scDesc(p)||'—'):s;}
 function commitSvc(inp){const v=inp.value.trim();if(!v)return;
-  inp.closest('.svc-wrap').querySelector('.svc-chips').appendChild(mkChip(v));
+  const nc=mkChip(v);inp.closest('.svc-wrap').querySelector('.svc-chips').appendChild(nc);if(nc.dataset.sc)scInfo(nc);
   inp.value='';inp.classList.remove('custom');
   ensureManualEb(inp.closest('tr'));}
 /* A special-cut panel that is edge banded is banded BY HAND, the whole panel, and its banding
@@ -2552,6 +2766,7 @@ function addHw(n){const b=document.getElementById('tbh');
 
 /* ---------- totals ---------- */
 function recalc(){
+  document.querySelectorAll('.svc-chip[data-sc]').forEach(scInfo);
   let pcs=0,qty=0,area=0,n=0,big=0;const skus=new Set();
   document.querySelectorAll('#grpWrap tbody tr').forEach(tr=>{
     tr.querySelector('.cl-rn').textContent=++n;
@@ -2586,6 +2801,7 @@ function collectPanels(){
       const L=+tr.querySelector('.L').value||0,W=+tr.querySelector('.W').value||0,q=+tr.querySelector('.qty').value||0;
       if(!L||!W||!q)return;
       const svcs=[].slice.call(tr.querySelectorAll('.svc-chip')).map(c=>{
+        if(c.dataset.sc)return scChipText(c);
         const sel=c.querySelector('select.svc-dir'),mm=c.querySelector('input.svc-mm'),
               qty=c.querySelector('input.svc-qty');
         let t=c.textContent.replace('×','').trim();
@@ -3168,7 +3384,7 @@ function showPreview(){
           '</td><td class="mono">'+dash(r.th)+'</td><td class="mono">'+r.qty+'</td><td class="mono">'+r.W+
           '</td><td class="mono">'+r.L+'</td><td class="mono">'+dash(r.ebt)+'</td><td>'+dash(r.emat)+
           '</td><td class="mono">'+(r.grainEff||r.grain||'')+(r.grain&&r.grainEff?' \u21ba':'')+
-          '</td><td>'+dash(r.svcs.join(', '))+'</td><td class="mono">'+r.area.toFixed(3)+'</td><td>'+dash(r.remarks)+'</td></tr>').join('')+
+          '</td><td>'+dash(r.svcs.map(svcShow).join(', '))+'</td><td class="mono">'+r.area.toFixed(3)+'</td><td>'+dash(r.remarks)+'</td></tr>').join('')+
         '</tbody></table></div>';
     });
     html+='</div>';
@@ -3676,7 +3892,7 @@ function loadCutListIntoForm(cl){
       const em=tr.querySelector('.emat'); if(p.emat&&!em.disabled){ em.value=(p.emat||'').toString(); markMat(em); }
       setRowGrain(tr,p.grain);
       const ch=tr.querySelector('.svc-chips');
-      (p.svcs||[]).forEach(s=>{ if(s) ch.appendChild(mkChip(s)); });
+      (p.svcs||[]).forEach(s=>{ if(s){ const c=mkChip(s); ch.appendChild(c); if(c.dataset.sc) scInfo(c); } });
       const rmk=tr.querySelector('.rmk'); if(rmk&&p.remarks) rmk.value=p.remarks;
     });
   });
