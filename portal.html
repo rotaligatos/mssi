@@ -1991,7 +1991,10 @@ const SERVICES=[
   // Added 2026-12-19 from the price list (they were missing from the form and the template).
   'Lipping','Tapering 45 degrees','Groove for Insert','Groove (Backing)','Shaker door',
   'Handle Installation','Drawer box Assembly','Aluminum slat Installation','Sanding (plywood surface)',
-  'Boring 4mm','Boring 6mm'];
+  'Boring 4mm','Boring 6mm',
+  // and the ones already in the Excel template but missing here (2026-12-19).
+  'Handgrab tapering','Handgrab Intallation','Sanding','Trimming','Glueing Services',
+  'Putty / Painting Job','Doorframe','Board Assembly','Mirror Assembly','Sorting Charge'];
 /* Splits a Services cell into individual services WITHOUT shredding a service
    whose own name contains a comma. "Boring 15mm, 10mm, 8mm dia (Minifix)" is a
    real MSSI service and a plain comma split turns it into three fragments —
@@ -2036,7 +2039,8 @@ const SERVICE_QTY_LABEL={
   'Boring 15mm, 10mm, 8mm dia (Minifix)':'holes','Boring 35mm (Hinges)':'holes',
   'Boring 35mm (Grommet)':'holes','Boring 59mm (Grommet)':'holes','Boring (Drawer lock)':'holes',
   'Flush Handle Groove':'pcs','Routered Handgrab / Finger handgrab':'pcs',
-  'Boring 4mm':'holes','Boring 6mm':'holes','Handle Installation':'pcs','Aluminum slat Installation':'pcs'};
+  'Boring 4mm':'holes','Boring 6mm':'holes','Handle Installation':'pcs','Aluminum slat Installation':'pcs',
+  'Putty / Painting Job':'pcs','Doorframe':'pcs','Sorting Charge':'pcs'};
 /* uom: 'lm' runs along one straight edge (client picks L or W) ·
    'lm-manual' runs along a curve (manual mm) · 'pc'/'sqm' need no direction */
 /* 'qty' counts (holes, pieces) · 'lm' runs along one straight edge, client picks
@@ -2061,7 +2065,11 @@ const SERVICE_UOM={
   // Added 2026-12-19. Shaker door, Drawer box Assembly and Sanding (plywood surface) take no box:
   // the estimator sets their quantity from the drawing.
   'Lipping':'lm','Tapering 45 degrees':'lm','Groove for Insert':'lm','Groove (Backing)':'lm',
-  'Boring 4mm':'qty','Boring 6mm':'qty','Handle Installation':'qty','Aluminum slat Installation':'qty'};
+  'Boring 4mm':'qty','Boring 6mm':'qty','Handle Installation':'qty','Aluminum slat Installation':'qty',
+  // Handgrab Intallation (the price list's spelling) is computed from the panel; Board Assembly from
+  // the thickness; Mirror Assembly is set by the estimator — so they take no box.
+  'Handgrab tapering':'lm','Sanding':'lm','Trimming':'lm','Glueing Services':'lm',
+  'Putty / Painting Job':'qty','Doorframe':'qty','Sorting Charge':'qty'};
 
 // The name IS the label now, so there is nothing to map between.
 const MAT_LABEL=m=>m&&m.name||'';
